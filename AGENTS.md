@@ -11,10 +11,11 @@ Fixed decisions and working rules for this repository. Every contributor, human 
 
 - **Fully client-side.** No backend, no database, no user accounts.
 - **No analytics, no tracking, no cookies.** This includes "anonymous" telemetry and error reporting services.
-- **No user data leaves the browser.** Photos, text and designs are processed and stored locally only (memory, or browser storage if needed).
+- **No user data leaves the browser.** Photos, text and designs are processed and stored locally only (memory, or browser storage if needed). The only exception is the order upload below.
 - **No third-party requests at runtime.** Fonts, scripts, styles, icons and other assets are self-hosted and bundled. No CDNs, Google Fonts, or external embeds.
-- Any change that adds a network request must be treated as a bug unless it loads the app's own static assets.
+- Any change that adds a network request must be treated as a bug unless it loads the app's own static assets, or is the order upload below.
 - **Shopify embedding** (decided by the project owner, 2026-11-25): when the app is embedded in a Shopify shop, its own static files may come from the **shop's own domain** and from **Shopify's CDN** (where Shopify hosts an app's theme extension files). No other origin. These requests are still only `GET` requests for the app's own files and must never carry user data. The standalone app stays same-origin only.
+- **Order upload** (decided by the project owner, 2026-11-29): in the embedded app only, when the shopper clicks "Add to cart", the label's print PDF is sent with a `POST` to the shop's own `/cart/add.js`. Shopify stores it as a line item property, and a Flow workflow copies it into the shop's Files library. This happens only after a notice that the label, including photos, will be sent to the shop. Nothing else leaves the browser: no design file, no other data. The standalone app stays fully local.
 
 ## Tech stack
 
