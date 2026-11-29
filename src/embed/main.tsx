@@ -25,6 +25,9 @@ function mount(host: HTMLElement): void {
       language: host.dataset.language,
       bottle: host.dataset.bottle,
       bottlesJson: host.querySelector('script[type="application/json"]')?.textContent ?? null,
+      variantId: host.dataset.variantId,
+      cartAddUrl: host.dataset.cartAddUrl,
+      cartUrl: host.dataset.cartUrl,
     },
     navigator.languages,
   );
@@ -47,7 +50,12 @@ function mount(host: HTMLElement): void {
   const render = () => {
     createRoot(container).render(
       <StrictMode>
-        <App embedded language={config.language} initialBottleId={config.bottleId ?? undefined} />
+        <App
+          embedded
+          language={config.language}
+          initialBottleId={config.bottleId ?? undefined}
+          cart={config.cart}
+        />
       </StrictMode>,
     );
   };

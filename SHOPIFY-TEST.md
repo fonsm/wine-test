@@ -44,16 +44,19 @@ A first test of the Wine Label Designer inside a Shopify shop, in a development 
 - While the app is in development, the block is offered only in the theme editor opened through the Shopify CLI's "host theme" link, and only while `shopify app dev` runs. A shop that shows the designer permanently needs a released app version (`shopify app deploy`) installed in that shop.
 - The metaobject's field keys come from the field names (for example `capsule_from_mm`). The block depends on these keys, so they must not be changed in the admin.
 
-**Known limits** (README, "Open issues"): one designer per page, no size check for `dist-embed/`, no order flow.
+**Known limits** (README, "Open issues"): one designer per page, no size check for `dist-embed/`, cart uploads the shop cannot delete.
 
 ## Decisions for the project owner
 
-None of these is decided yet. They are listed by how much later work depends on them.
+Decision 1 was made on 2026-11-29; the others are open. They are listed by how much later work depends on them.
 
-1. **How a design reaches the shop (orders).** Today the shopper can only download the PDF; the shop never sees the design. Any way of sending it to the shop is a new data flow that breaks today's rule "no user data leaves the browser" and needs a change to AGENTS.md and new privacy notes. Possible directions, to be checked in detail once one is chosen:
+1. **How a design reaches the shop (orders). Decided on 2026-11-29: order with the PDF, through the cart and Shopify Flow** (AGENTS.md, "Order upload"; README, "Orders"). The embedded app adds the product to the cart with the print PDF as a line item property, and a Flow workflow copies it into the Files library. Tested in the development store first: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md). Known gap: the original cart upload stays online and the shop cannot delete it; the erasure test there (Part 5) is still open. The options considered before the decision:
+
+   Before, the shopper could only download the PDF; the shop never saw the design. Any way of sending it to the shop was a new data flow that broke the rule "no user data leaves the browser" and needed a change to AGENTS.md and new privacy notes. The directions considered:
    - **No order flow:** the designer stays a free tool; the shopper prints the PDF or takes it to a print shop. No change to the rules.
    - **Order with a reference only:** the cart gets the chosen bottle, label size and template as line item properties, and the shopper sends the PDF separately (for example by email after the order). Little data, but a manual step for shopper and shop.
-   - **Order with the design file:** the design or PDF is uploaded with the order. Shopify's storefront has no simple file upload for this, so it needs a server (an app backend or a third-party upload service). This is the biggest change: a backend, stored customer files, retention rules, and a data processing agreement.
+   - **Order with the design file:** the design or PDF is uploaded with the order. (This file first said that Shopify's storefront has no simple file upload for this. That was wrong: the cart accepts a file as a line item property, see SHOPIFY-ORDER-TEST.md.) Without a server the upload cannot be deleted by the shop; with an app backend it could go straight into the Files library, with a backend, retention rules and a data processing agreement.
+
 2. **Real-store privacy check.** Whether to record the network requests on the real product page now (about 15 minutes in the browser's developer tools, with the shop's password) or after the new interface design.
 3. **Distribution of the Shopify app.** A custom app for DL-School's own shop only, or a public app in the Shopify App Store (with Shopify's review and listing requirements). This decides how releases and versions are handled.
 4. **Licences before any release.** A licence for the app's own code and a notices file for the bundled libraries (README, open issues 1 and 2). Needed before the designer is shipped in a real shop.
@@ -61,5 +64,5 @@ None of these is decided yet. They are listed by how much later work depends on 
 
 ## Next steps
 
-- The project owner decides the points above, starting with the order flow.
+- The project owner decides the open points above (2 to 5).
 - The interface gets its new design from the owner's mockups; then the device tests from step 7 are repeated.

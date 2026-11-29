@@ -67,7 +67,14 @@ For the Shopify test (a theme app extension on a product page), the app can run 
 The shop page needs one element and the script:
 
 ```html
-<div data-wine-label-designer data-language="de" data-bottle="riesling">
+<div
+  data-wine-label-designer
+  data-language="de"
+  data-bottle="riesling"
+  data-variant-id="45123456789012"
+  data-cart-add-url="/cart/add"
+  data-cart-url="/cart"
+>
   <script type="application/json">
     [{ "id": "riesling", "name": "Riesling-Flasche", "heightMm": 350, "bodyDiameterMm": 74, … }]
   </script>
@@ -77,6 +84,7 @@ The shop page needs one element and the script:
 
 - `data-language`: the shop's language (`de`, `de-DE`, `en`, …). Other languages fall back to the browser language, then English.
 - `data-bottle`: the id of the product's bottle, which the app starts with. Optional.
+- `data-variant-id`, `data-cart-add-url`, `data-cart-url`: the product variant and the shop's cart routes, for "Add label to cart" (see "Orders" below). Optional: without them, or if one of them is not exactly in Shopify's form (digits; `/cart/add` and `/cart`, with an optional locale prefix such as `/en`), the app offers no cart and logs a console warning.
 - The JSON script: the shop's bottles, for example from a `bottle` metaobject. Each bottle has the fields of a file in `src/templates/data/bottles/` plus a `name` in the shop's language. Each bottle is checked like a built-in one (for example, the neck must be narrower than the body, and the body wider than 8 mm because of the rounded base edge); bad bottles are skipped with a console warning, and without any valid bottle the built-in ones are used. At most 50. Optional.
 
 In a theme app extension, the block's Liquid writes this from the metaobjects. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
@@ -84,7 +92,10 @@ In a theme app extension, the block's Liquid writes this from the metaobjects. A
 ```liquid
 <div data-wine-label-designer
      data-language="{{ request.locale.iso_code }}"
-     data-bottle="{{ product.metafields.custom.bottle.value.system.handle }}">
+     data-bottle="{{ product.metafields.custom.bottle.value.system.handle }}"
+     data-variant-id="{{ product.selected_or_first_available_variant.id }}"
+     data-cart-add-url="{{ routes.cart_add_url }}"
+     data-cart-url="{{ routes.cart_url }}">
   <script type="application/json">
     [{%- for b in shop.metaobjects.bottle.values -%}
       {"id": {{ b.system.handle | json }}, "name": {{ b.name.value | json }},
@@ -101,8 +112,8 @@ How the embedded app behaves:
 - **Width:** it takes the full width the theme gives the block. Where a theme sizes blocks by their content (an inline-block, a grid `auto` column), it is 320 px wide at most and shrinks to a narrower, padded phone section instead of sticking out. The theme's CSS on the element itself beats the app's `:host` rule, so the shop's block repeats the layout inline: `style="display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; max-width: 100%"` (`e2e/embed.spec.ts` checks five theme layouts at 1280 px and on a padded 320 px phone).
 - It has **no page title, no `<main>` and no language switch**, follows the shop's language, and never changes the shop's document (title, `lang`) or stores anything, not even the language.
 - The label fonts are added to the page with the FontFace API (font rules inside a shadow root are ignored), from the same rules as `src/fonts/fonts.css`, under **the app's own names** (for example "WLD Playfair Display"). A theme can have a font with the same name, hosted elsewhere; the app must never make the browser load it. For the same reason, a font name the app does not know (for example from a design file) is shown in a generic font instead of being looked up on the page, and the interface itself uses only generic fonts (`system-ui, sans-serif`), in the standalone app too. Shopify accepts no font files in an extension, so each font is built into its own script that holds the unchanged font as a `data:` URL. The app loads that script the first time a label uses the font, then adds the font to the page (`src/embed/fontFaces.ts`). So, like before, a font loads only when a label uses it; it is about a third larger (about 7.4 MB for the whole folder instead of 6 MB), and less after compression.
-- **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data.
-- `e2e/embed.spec.ts` checks all this in a fake shop page (`e2e/shop/product.html`) with deliberately hostile theme CSS, with the page and the app's files on two different origins, like a shop and its CDN.
+- **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data. The one exception is the order upload below.
+- `e2e/embed.spec.ts` checks all this, and the order upload, in a fake shop page (`e2e/shop/product.html`) with deliberately hostile theme CSS, with the page and the app's files on two different origins, like a shop and its CDN.
 
 ## CI
 
@@ -158,6 +169,20 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 | 22  | Bundle size and first load                                                                        | `scripts/check-bundle-size.mjs` (in the build, CI), `e2e/first-load.spec.ts`                                                                                       | Part C step 2                                                                                        |
 | 23  | Prints and looks right on real hardware                                                           | —                                                                                                                                                                  | MANUAL-TEST.md Parts A–D                                                                             |
 
+### Orders: "Add label to cart"
+
+Decided by the project owner on 2026-11-29 (AGENTS.md, "Order upload"; the test that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md)). When the shop page gives the cart settings, the embedded app shows an **"Order the label"** panel above the PDF download:
+
+1. A notice says that the label's print PDF, including any photos, is sent to the shop and stored there. The button is linked to it (`aria-describedby`).
+2. **"Add label to cart"** creates the print PDF (page in label size, with bleed) and sends one `POST` to the shop's own `/cart/add.js` (`src/embed/cart.ts`): the variant, quantity 1, and the PDF as the line item property **`Label PDF`**, with the fixed file name `wine-label.pdf`. Nothing else is sent: no design file, no text, no file names.
+3. Shopify stores the PDF on its CDN and puts its URL on the line item; it reaches the order. The app shows "The label is in the cart." with a link to the cart, or an error.
+
+The property name `Label PDF` is the same in every language, because the shop's Flow workflow looks for it. **Do not rename it** without changing the workflow.
+
+**Copy into the Files library (Shopify Flow).** Shopify keeps the cart upload outside the Files library. A Flow workflow copies each order's PDF into Content → Files as `order-<number>-label.pdf`: trigger **Order created**, action **Send Admin API request** with the mutation **`fileCreate`**, and the Liquid input from [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md), Part 4, step 6. Delete Flow's example input completely; it can hide below the visible part of the field.
+
+**Known gap:** the original cart upload stays online behind its (unguessable) link and the shop cannot delete it; deleting the Files copy removes only the copy (see "Open issues").
+
 ## Assumptions
 
 These were decided without confirmed requirements and can be changed:
@@ -166,6 +191,7 @@ These were decided without confirmed requirements and can be changed:
   The values live in one module, `src/print/geometry.ts`.
 - **Label size setting** (decided by the project owner): the editor offers the presets from `LABEL_SIZE_PRESETS` (for now only 90 × 120 mm) and a custom size. Custom sizes are limited to **30–300 mm** per side; design files with a size outside this range are refused. When the size changes, elements keep their size and their position relative to the label centre, and may stick out of a smaller label. Typing a size is one undo step. The low-resolution warning for uploads uses the current label size.
 - **Node.js 24** is the supported runtime.
+- **Order upload** (embedded only, see "Orders"): one label per cart item, **quantity 1** (the shopper changes it in the cart); the PDF is the print-shop layout (page in label size) **with bleed**, whatever is chosen for the download; the variant is the product's **selected or first available variant when the page loads** (the theme's variant picker is not followed); the label costs nothing extra (the product's price applies); after adding, the shopper stays on the page and gets a link to the cart.
 - **Image upload** (`src/upload`, limits in `src/upload/limits.ts`):
   - Maximum file size: **10 MB**.
   - Maximum image size: **8000 px per side and 40 megapixels**. Larger images are refused before decoding.
@@ -259,7 +285,11 @@ Things that are known and not done yet, roughly by importance:
 14. **HEIC photos** (iPhone camera format) are not accepted as such; iOS usually converts them to JPEG when uploading. To be confirmed in MANUAL-TEST.md Part C step 8.
 15. **Very large labels on the bottle.** A label wider than the bottle's circumference or taller than its straight body shows only its middle in the preview.
 16. **Hosting and server logs** are outside the app (see PRIVACY-NOTES.md, "Hosting").
-17. **Shopify test: works in a development store and on phones.** Findings and the open decisions (order flow, distribution, licences): [SHOPIFY-TEST.md](SHOPIFY-TEST.md). Tested on 2026-11-26 in a Shopify development store with the Horizon theme, through the theme app extension of the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify). Working: the shop's bottles from the metaobjects, the product's bottle, the shop language, the label fonts, the 3D preview and the PDF. The files load from `https://cdn.shopify.com/extensions/<app id>/<version>/assets/…`, without any query string, also on the main script `wine-label-designer.js` (so the privacy check needs no new rule); the extension's file-type rule is handled (fonts as scripts) and the 7.4 MB folder was accepted. On 2026-11-28 also checked by the owner: the themes Atelier and Dwell (Dwell first showed the designer only about 30 px wide; fixed, the app now takes the full width), and phones and tablets: several iPhones and iPads, and Android on a Google Pixel 7 and 8. The layout, editing, photo upload, 3D preview and PDF worked, with nothing odd found. The interface will get a new design from the owner's mockups later; then these device tests are repeated. Still open: the full privacy check against the real CDN (only done in the fake shop page so far).
+17. **Shopify test: works in a development store and on phones.** Findings and the decisions (order flow decided on 2026-11-29, see "Orders"; distribution and licences open): [SHOPIFY-TEST.md](SHOPIFY-TEST.md). Tested on 2026-11-26 in a Shopify development store with the Horizon theme, through the theme app extension of the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify). Working: the shop's bottles from the metaobjects, the product's bottle, the shop language, the label fonts, the 3D preview and the PDF. The files load from `https://cdn.shopify.com/extensions/<app id>/<version>/assets/…`, without any query string, also on the main script `wine-label-designer.js` (so the privacy check needs no new rule); the extension's file-type rule is handled (fonts as scripts) and the 7.4 MB folder was accepted. On 2026-11-28 also checked by the owner: the themes Atelier and Dwell (Dwell first showed the designer only about 30 px wide; fixed, the app now takes the full width), and phones and tablets: several iPhones and iPads, and Android on a Google Pixel 7 and 8. The layout, editing, photo upload, 3D preview and PDF worked, with nothing odd found. The interface will get a new design from the owner's mockups later; then these device tests are repeated. Still open: the full privacy check against the real CDN (only done in the fake shop page so far).
 18. **One designer per page.** The embedded version starts only on the first `data-wine-label-designer` element.
 19. **No size check for `dist-embed/`.** The bundle-size check covers the standalone build. The embedded main file is about the same size (about 233 kB gzipped).
 20. **A flaky editor test with repeated runs.** `e2e/editor.spec.ts`, "build a label: add text, add an image, move it, undo", fails with software graphics when run with `--repeat-each` (also on `main`, 2026-11-27): the label canvas has no `<canvas>` yet when the test checks for it. It passed in every normal full run here. Not investigated yet; it may be a test that does not wait for the canvas, or a real delay in creating it.
+21. **Cart uploads cannot be deleted by the shop.** The PDF that "Add label to cart" sends stays on Shopify's CDN behind a public, unguessable link, also after the property or the Files copy is deleted (SHOPIFY-ORDER-TEST.md, rows 6 and 11). Whether Shopify's "Erase personal data" removes it is being tested (Part 5). Until then, a deletion request (GDPR Art. 17) cannot be fully met for the PDF.
+22. **The theme's own "Add to cart" button** stays on the product page and adds the product without a label. The shop should hide it on label products or explain the difference.
+23. **The variant picker is not followed.** The label is added with the variant selected when the page loaded.
+24. **Order flow tested in the development store on 2026-11-29**, by the project owner: the designer's "Add label to cart" button added the product with the label PDF; the test order (Bogus Gateway) showed **Label PDF** with a link to the PDF, and the Flow workflow put `order-<number>-label.pdf` into Content → Files. Before that, the fake shop page (`e2e/embed.spec.ts`) and a console script (SHOPIFY-ORDER-TEST.md). Still open: a theme other than Horizon, phones, and the items above (21–23). Note for testing: a running `shopify app dev` does not pick up designer changes; run `npm run sync-designer` in the app repository (or restart `npm run dev`), then reload the page.

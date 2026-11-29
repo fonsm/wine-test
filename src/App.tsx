@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { LanguageSwitch } from './app/LanguageSwitch';
 import { Editor } from './editor/Editor';
+import type { CartConfig } from './embed/config';
 import { useEditorState } from './editor/useEditorState';
 import { DEFAULT_LANGUAGE, type Language } from './i18n';
 import { applyDocumentLanguage } from './i18n/document';
@@ -21,12 +22,15 @@ interface AppProps {
   embedded?: boolean;
   /** The bottle to start with (the product's bottle in a shop). */
   initialBottleId?: string;
+  /** The shop's cart, for "Add to cart" (embedded only; AGENTS.md, "Order upload"). */
+  cart?: CartConfig | null;
 }
 
 export function App({
   language: initial = DEFAULT_LANGUAGE,
   embedded = false,
   initialBottleId,
+  cart = null,
 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Lives here, not in the editor: kept across language switches and shared with other views.
@@ -45,6 +49,7 @@ export function App({
     <Editor
       state={editorState}
       dispatch={dispatch}
+      cart={embedded ? cart : null}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
   );
