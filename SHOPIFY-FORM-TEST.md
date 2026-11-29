@@ -76,7 +76,7 @@ Fill in during the test.
 | 5   | Inside: the cart has the selected variant                   | Yes                                                        |         |       |
 | 6   | Outside (`form="<id>"`): the form has an id                 | Yes                                                        |         |       |
 | 7   | Outside: cart item has **Label PDF**                        | Yes (2026-11-29)                                           |         |       |
-| 8   | "Buy it now": checkout shows **Label PDF**                  |                                                            | –       | –     |
+| 8   | "Buy it now": checkout shows **Label PDF**                  | Yes (2026-11-29)                                           | –       | –     |
 | 9   | Order shows **Label PDF**; Flow copied it into Files        |                                                            | –       | –     |
 
 ## After the test
