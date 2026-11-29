@@ -67,17 +67,17 @@ If Part 1 put the PDF into the cart:
 
 Fill in during the test.
 
-| #   | Question                                                    | Horizon | Atelier | Dwell |
-| --- | ----------------------------------------------------------- | ------- | ------- | ----- |
-| 1   | Product forms found by the script                           |         |         |       |
-| 2   | Inside: the theme's request includes the PDF (or no script) |         |         |       |
-| 3   | Inside: the shop's answer (HTTP status)                     |         |         |       |
-| 4   | Inside: cart item has **Label PDF** and the link opens      |         |         |       |
-| 5   | Inside: the cart has the selected variant                   |         |         |       |
-| 6   | Outside (`form="<id>"`): the form has an id                 |         |         |       |
-| 7   | Outside: cart item has **Label PDF**                        |         |         |       |
-| 8   | "Buy it now": checkout shows **Label PDF**                  |         | –       | –     |
-| 9   | Order shows **Label PDF**; Flow copied it into Files        |         | –       | –     |
+| #   | Question                                                    | Horizon                                                    | Atelier | Dwell |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------- | ------- | ----- |
+| 1   | Product forms found by the script                           | 2                                                          |         |       |
+| 2   | Inside: the theme's request includes the PDF (or no script) | Not written down; row 4 shows the PDF was sent             |         |       |
+| 3   | Inside: the shop's answer (HTTP status)                     | Not written down                                           |         |       |
+| 4   | Inside: cart item has **Label PDF** and the link opens      | Yes (2026-11-29): in the cart, the link opens the test PDF |         |       |
+| 5   | Inside: the cart has the selected variant                   | Yes                                                        |         |       |
+| 6   | Outside (`form="<id>"`): the form has an id                 |                                                            |         |       |
+| 7   | Outside: cart item has **Label PDF**                        |                                                            |         |       |
+| 8   | "Buy it now": checkout shows **Label PDF**                  |                                                            | –       | –     |
+| 9   | Order shows **Label PDF**; Flow copied it into Files        |                                                            | –       | –     |
 
 ## After the test
 
