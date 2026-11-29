@@ -25,6 +25,9 @@ function mount(host: HTMLElement): void {
       language: host.dataset.language,
       bottle: host.dataset.bottle,
       bottlesJson: host.querySelector('script[type="application/json"]')?.textContent ?? null,
+      variantId: host.dataset.variantId,
+      cartAddUrl: host.dataset.cartAddUrl,
+      cartUrl: host.dataset.cartUrl,
     },
     navigator.languages,
   );
