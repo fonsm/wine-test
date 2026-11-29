@@ -64,19 +64,19 @@ Shopify Flow is Shopify's free automation app. Its action **Send Admin API reque
 3. Click **+** below the trigger → **Condition**. Set it to: _Order → Line items → Custom attributes → Key_ **is equal to** `Label PDF`, with **at least one of** the line items. (The labels may differ slightly. The aim is: only orders with a label run the action.)
 4. On the **Then** path, click **+** → **Action** → **Send Admin API request**.
 5. In **Mutation**, choose **fileCreate**. If `fileCreate` is not in the list, write that in the results. It is an important result.
-6. In **Mutation inputs**, replace the example with this text:
+6. In **Mutation inputs**, select everything (**⌘ A**) and delete it. Flow fills the field with an example `{ "files": [ … ] }` block with empty values, and it is longer than the visible part of the field. Then paste the text below, from `{%- assign` to the last `}`, without the lines with three backticks. The field must end with that `}`. Scroll to the end of the field and check: if the example block is still below it (in the 2026-11-29 test it was, as lines 21–31), delete it, otherwise Flow reports "Mutation input evaluated to invalid JSON".
 
    ```liquid
-   {% assign pdf_url = "" %}
-   {% for lineItems_item in order.lineItems %}
-     {% for customAttributes_item in lineItems_item.customAttributes %}
-       {% if customAttributes_item.key == "Label PDF" %}
-         {% assign pdf_url = customAttributes_item.value %}
-       {% endif %}
-     {% endfor %}
-   {% endfor %}
-   {% assign url_start = pdf_url | slice: 0, 2 %}
-   {% if url_start == "//" %}{% assign pdf_url = pdf_url | prepend: "https:" %}{% endif %}
+   {%- assign pdf_url = "" -%}
+   {%- for lineItems_item in order.lineItems -%}
+     {%- for customAttributes_item in lineItems_item.customAttributes -%}
+       {%- if customAttributes_item.key == "Label PDF" -%}
+         {%- assign pdf_url = customAttributes_item.value -%}
+       {%- endif -%}
+     {%- endfor -%}
+   {%- endfor -%}
+   {%- assign url_start = pdf_url | slice: 0, 2 -%}
+   {%- if url_start == "//" -%}{%- assign pdf_url = pdf_url | prepend: "https:" -%}{%- endif -%}
    {
      "files": [
        {
@@ -109,20 +109,20 @@ The designer's real PDFs (with fonts and a photo) can be several MB. In the scri
 
 Fill in during the test.
 
-| #   | Question                                                   | Result |
-| --- | ---------------------------------------------------------- | ------ |
-| 1   | `/cart/add.js` with the PDF works (file URL or error)      |        |
-| 2   | Cart shows the property and the file                       |        |
-| 3   | Order shows **Label PDF** with a link                      |        |
-| 4   | File URL opens in a private window                         |        |
-| 5   | Upload is listed in Content → Files by itself              |        |
-| 6   | Upload can be deleted (where, and does the URL stop?)      |        |
-| 7   | Flow offers `fileCreate` in Send Admin API request         |        |
-| 8   | Permissions Flow asked for                                 |        |
-| 9   | Flow run succeeded, `order-<number>-label.pdf` is in Files |        |
-| 10  | Deleting the Files copy stops its URL                      |        |
-| 11  | Original order URL still opens after deleting the copy     |        |
-| 12  | Largest PDF size that uploads (optional)                   |        |
+| #   | Question                                                   | Result                                                                                                                                      |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `/cart/add.js` with the PDF works (file URL or error)      | Yes (2026-11-29): `https://cdn.shopify.com/s/files/1/1011/5226/0416/uploads/<hash>.pdf`                                                     |
+| 2   | Cart shows the property and the file                       | Yes: link named `<hash>.pdf`; the original file name is not kept                                                                            |
+| 3   | Order shows **Label PDF** with a link                      | Yes: test order placed with the Bogus Gateway, link at the line item                                                                        |
+| 4   | File URL opens in a private window                         | Yes: anyone with the link can open it, without signing in                                                                                   |
+| 5   | Upload is listed in Content → Files by itself              | No: searched for the hash and `label-test`                                                                                                  |
+| 6   | Upload can be deleted (where, and does the URL stop?)      | No: only the property can be removed in the order. The file URL still opens after more than 30 minutes, so the original upload stays online |
+| 7   | Flow offers `fileCreate` in Send Admin API request         | Yes                                                                                                                                         |
+| 8   | Permissions Flow asked for                                 | Not written down                                                                                                                            |
+| 9   | Flow run succeeded, `order-<number>-label.pdf` is in Files | Yes, after deleting Flow's example block from the field: `order-1006-label.pdf` is in Files and opens                                       |
+| 10  | Deleting the Files copy stops its URL                      | Yes: its URL stops working                                                                                                                  |
+| 11  | Original order URL still opens after deleting the copy     | Yes: deleting the Files copy does not delete the original upload                                                                            |
+| 12  | Largest PDF size that uploads (optional)                   | Not tested                                                                                                                                  |
 
 ## After the test
 
