@@ -101,6 +101,36 @@ Shopify Flow is Shopify's free automation app. Its action **Send Admin API reque
 4. Delete that file in Files. After a few minutes, does its URL still open in a private window?
 5. Does the **original** URL (the one at the order) still open? If yes, deleting in Files removes only the copy.
 
+## Part 5: does Shopify delete the original upload? (erasure test)
+
+Parts 3 and 4 showed that the shop cannot delete the original cart upload (`…/uploads/<hash>.pdf`). This part checks whether Shopify deletes it when the shop asks Shopify to erase a customer's personal data (GDPR Art. 17). If it does, the cart upload plus Flow (option 1) can meet deletion requests without a server of our own.
+
+Shopify may carry out the erasure only after a waiting time (for example when the customer ordered recently). Write down what the admin says. The test may take days or months to finish.
+
+Do not delete or archive the test orders before this part is finished: the order holds the link to the original upload.
+
+### Prepare
+
+1. Admin → **Customers**. Open the customer of the test orders (the test email address used at checkout).
+2. Write down the customer's orders (for example #1001 to #1006) and, for each order that still has it, the **Label PDF** link at the line item. Also note the original upload of order #1006 (the order whose Files copy was deleted in Part 4) and the first test PDF:
+   `https://cdn.shopify.com/s/files/1/1011/5226/0416/uploads/223b55904332ac856c3fe64440fffd77.pdf`
+3. Open each link in a private window and check that it still opens.
+
+### Ask for the erasure
+
+1. On the customer's page, click **More actions** (or **⋯**) → **Erase personal data**.
+2. Read the dialog and write down what it says about **when** the data is erased, and what is erased.
+3. Confirm. Write down the date and time.
+
+### Check
+
+1. Right after confirming: does the customer page show a pending erasure request? Write down the text.
+2. **Once Shopify reports the erasure as done** (the customer page or an email may say so; if not, check again after 10 days, then monthly):
+   - Do the orders still exist, and is the customer's name and email removed from them?
+   - Is the **Label PDF** property still at the line items?
+   - Do the original upload URLs from "Prepare" still open in a new private window?
+3. Optional, in parallel: ask **Shopify Support** (Admin → **?** → **Help** → chat) whether files uploaded through a cart line item property (`/s/files/…/uploads/…`) can be deleted, and how. Write down the answer and the date.
+
 ## Optional: size limit
 
 The designer's real PDFs (with fonts and a photo) can be several MB. In the script, set `PAD_MB` to `5`, then `10`, then `20`, and run Part 2 each time (an order is not needed). Write down the largest size that works and the error for the first size that fails. Afterwards remove those cart items.
@@ -109,23 +139,28 @@ The designer's real PDFs (with fonts and a photo) can be several MB. In the scri
 
 Fill in during the test.
 
-| #   | Question                                                   | Result                                                                                                                                      |
-| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `/cart/add.js` with the PDF works (file URL or error)      | Yes (2026-11-29): `https://cdn.shopify.com/s/files/1/1011/5226/0416/uploads/<hash>.pdf`                                                     |
-| 2   | Cart shows the property and the file                       | Yes: link named `<hash>.pdf`; the original file name is not kept                                                                            |
-| 3   | Order shows **Label PDF** with a link                      | Yes: test order placed with the Bogus Gateway, link at the line item                                                                        |
-| 4   | File URL opens in a private window                         | Yes: anyone with the link can open it, without signing in                                                                                   |
-| 5   | Upload is listed in Content → Files by itself              | No: searched for the hash and `label-test`                                                                                                  |
-| 6   | Upload can be deleted (where, and does the URL stop?)      | No: only the property can be removed in the order. The file URL still opens after more than 30 minutes, so the original upload stays online |
-| 7   | Flow offers `fileCreate` in Send Admin API request         | Yes                                                                                                                                         |
-| 8   | Permissions Flow asked for                                 | Not written down                                                                                                                            |
-| 9   | Flow run succeeded, `order-<number>-label.pdf` is in Files | Yes, after deleting Flow's example block from the field: `order-1006-label.pdf` is in Files and opens                                       |
-| 10  | Deleting the Files copy stops its URL                      | Yes: its URL stops working                                                                                                                  |
-| 11  | Original order URL still opens after deleting the copy     | Yes: deleting the Files copy does not delete the original upload                                                                            |
-| 12  | Largest PDF size that uploads (optional)                   | Not tested                                                                                                                                  |
+| #   | Question                                                     | Result                                                                                                                                      |
+| --- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `/cart/add.js` with the PDF works (file URL or error)        | Yes (2026-11-29): `https://cdn.shopify.com/s/files/1/1011/5226/0416/uploads/<hash>.pdf`                                                     |
+| 2   | Cart shows the property and the file                         | Yes: link named `<hash>.pdf`; the original file name is not kept                                                                            |
+| 3   | Order shows **Label PDF** with a link                        | Yes: test order placed with the Bogus Gateway, link at the line item                                                                        |
+| 4   | File URL opens in a private window                           | Yes: anyone with the link can open it, without signing in                                                                                   |
+| 5   | Upload is listed in Content → Files by itself                | No: searched for the hash and `label-test`                                                                                                  |
+| 6   | Upload can be deleted (where, and does the URL stop?)        | No: only the property can be removed in the order. The file URL still opens after more than 30 minutes, so the original upload stays online |
+| 7   | Flow offers `fileCreate` in Send Admin API request           | Yes                                                                                                                                         |
+| 8   | Permissions Flow asked for                                   | Not written down                                                                                                                            |
+| 9   | Flow run succeeded, `order-<number>-label.pdf` is in Files   | Yes, after deleting Flow's example block from the field: `order-1006-label.pdf` is in Files and opens                                       |
+| 10  | Deleting the Files copy stops its URL                        | Yes: its URL stops working                                                                                                                  |
+| 11  | Original order URL still opens after deleting the copy       | Yes: deleting the Files copy does not delete the original upload                                                                            |
+| 12  | Largest PDF size that uploads (optional)                     | Not tested                                                                                                                                  |
+| 13  | What the erasure dialog says (when, what), date requested    |                                                                                                                                             |
+| 14  | Erasure done (date); customer data removed from the orders   |                                                                                                                                             |
+| 15  | **Label PDF** property still at the line items after erasure |                                                                                                                                             |
+| 16  | Original upload URLs still open after erasure                |                                                                                                                                             |
+| 17  | Shopify Support's answer on deleting cart uploads (optional) |                                                                                                                                             |
 
 ## After the test
 
-- Delete the test orders (or archive them) and the test files.
+- Delete the test orders (or archive them) and the test files, but only after Part 5 is finished.
 - The results go into SHOPIFY-TEST.md, decision 1. That also corrects its claim that the storefront has no file upload.
 - Then the owner chooses between Flow (no server of our own) and an app backend, and AGENTS.md gets the new privacy rule.
