@@ -47,5 +47,10 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Manual test scripts that are pasted into the browser console of the shop.
+    files: ['shopify-test/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
   prettier,
 );

@@ -1,0 +1,131 @@
+# Shopify order flow test
+
+Decision 1 in SHOPIFY-TEST.md (orders): the project owner decided on 2026-11-29 that the label PDF may leave the browser for an order, under GDPR rules. The owner wants each order's PDF in the shop's **Files** library (Content → Files), so the shop can find and delete it.
+
+This test checks, in the development store and before any app code is written:
+
+1. Can the shop page add a PDF to a cart item as a line item property (`/cart/add.js` with a file)?
+2. Does the file reach the order, and who can open its URL?
+3. Does that upload show up in the Files library by itself, and can it be deleted?
+4. Can a **Shopify Flow** workflow copy the PDF into the Files library when an order is created?
+
+If the upload in question 3 can be deleted, or appears in the Files library by itself, the order flow needs no server of our own. If not, the clean way is an app backend that puts the PDF straight into the Files library (SHOPIFY-TEST.md, decision 1).
+
+The test only sends a generated test PDF. It has no user data. AGENTS.md is changed only after this test, once the approach is chosen.
+
+## You need
+
+- The development store `wine-label-wizard-store` with its storefront password.
+- A product page in the store (any product).
+- Chrome or another desktop browser with developer tools.
+- The script `shopify-test/cart-upload-test.js` from this repository.
+
+## Part 1: test payments
+
+Do this once, so test orders cost nothing.
+
+1. In the Shopify admin, open **Settings** → **Payments**.
+2. Development stores offer the **(for testing) Bogus Gateway**. If it is not active, click **Activate** (it may be under **Add payment methods** or **Manage**).
+3. At checkout, pay with card number **1** (success), any name, any future expiry date and any 3-digit security code.
+
+## Part 2: add a test PDF to the cart
+
+1. Open the store and enter the storefront password.
+2. Open any **product page** (the address contains `/products/`).
+3. Open the developer tools: **View** → **Developer** → **JavaScript Console** (Mac: `⌥ ⌘ J`).
+4. If Chrome asks you to type `allow pasting` before pasting, type it and press Enter.
+5. Copy the whole file `shopify-test/cart-upload-test.js`, paste it into the console and press Enter.
+6. The console shows either:
+   - **"File URL (write it down …)"** and a `https://cdn.shopify.com/…` address. Copy it into the results table.
+   - Or an error with an HTTP status. Copy the message into the table. That is also a result.
+7. Open the cart. Write down whether the cart shows the property **Label PDF** and the file.
+8. Go to checkout and place the order with the test card from Part 1. Use a test email address.
+
+## Part 3: check the order and the file
+
+1. Admin → **Orders** → open the new order. Is **Label PDF** shown at the line item, with a link?
+2. Open the file URL in a **private browser window** (not signed in to anything). Does the PDF open? It should show the line "Wine Label Wizard upload test …".
+3. Admin → **Content** → **Files**. Is the test PDF listed there? Search for `label-test`.
+4. If it is listed: delete it there. Wait a few minutes, then open the URL again in a new private window (the CDN may cache it for a while). Does it still open?
+5. If it is not listed: look for any way in the admin to delete the file (at the order, or elsewhere). Write down what you find, or "none".
+
+## Part 4: Shopify Flow copies the PDF into Files
+
+Shopify Flow is Shopify's free automation app. Its action **Send Admin API request** can call the Admin API's `fileCreate`, which downloads a file from a URL into the Files library.
+
+### Install Flow
+
+1. Admin → **Apps** → search for **Shopify Flow** (by Shopify) → **Install**.
+
+### Create the workflow
+
+1. Open **Flow** → **Create workflow** → **Create custom workflow** (or "Start from scratch").
+2. Click **Select a trigger** → choose **Order created**.
+3. Click **+** below the trigger → **Condition**. Set it to: _Order → Line items → Custom attributes → Key_ **is equal to** `Label PDF`, with **at least one of** the line items. (The labels may differ slightly. The aim is: only orders with a label run the action.)
+4. On the **Then** path, click **+** → **Action** → **Send Admin API request**.
+5. In **Mutation**, choose **fileCreate**. If `fileCreate` is not in the list, write that in the results. It is an important result.
+6. In **Mutation inputs**, replace the example with this text:
+
+   ```liquid
+   {% assign pdf_url = "" %}
+   {% for lineItems_item in order.lineItems %}
+     {% for customAttributes_item in lineItems_item.customAttributes %}
+       {% if customAttributes_item.key == "Label PDF" %}
+         {% assign pdf_url = customAttributes_item.value %}
+       {% endif %}
+     {% endfor %}
+   {% endfor %}
+   {% assign url_start = pdf_url | slice: 0, 2 %}
+   {% if url_start == "//" %}{% assign pdf_url = pdf_url | prepend: "https:" %}{% endif %}
+   {
+     "files": [
+       {
+         "originalSource": "{{ pdf_url }}",
+         "contentType": "FILE",
+         "filename": "order-{{ order.name | remove: '#' }}-label.pdf",
+         "alt": "Label for order {{ order.name }}"
+       }
+     ]
+   }
+   ```
+
+   For this test it copies one PDF per order (the last one found). Several labels per order come later.
+
+7. Click **Turn on workflow** (top right). Flow may ask to approve permissions: approve them and write down which ones it asked for.
+
+### Run it
+
+1. Repeat **Part 2** (a new test PDF and a new test order).
+2. Flow → open the workflow → **Recent runs**. Open the newest run. Write down whether it succeeded. Copy any error, including `userErrors` from `fileCreate`.
+3. Admin → **Content** → **Files**: is there a file `order-<number>-label.pdf`? Does it open, and does it show the test line?
+4. Delete that file in Files. After a few minutes, does its URL still open in a private window?
+5. Does the **original** URL (the one at the order) still open? If yes, deleting in Files removes only the copy.
+
+## Optional: size limit
+
+The designer's real PDFs (with fonts and a photo) can be several MB. In the script, set `PAD_MB` to `5`, then `10`, then `20`, and run Part 2 each time (an order is not needed). Write down the largest size that works and the error for the first size that fails. Afterwards remove those cart items.
+
+## Results
+
+Fill in during the test.
+
+| #   | Question                                                   | Result |
+| --- | ---------------------------------------------------------- | ------ |
+| 1   | `/cart/add.js` with the PDF works (file URL or error)      |        |
+| 2   | Cart shows the property and the file                       |        |
+| 3   | Order shows **Label PDF** with a link                      |        |
+| 4   | File URL opens in a private window                         |        |
+| 5   | Upload is listed in Content → Files by itself              |        |
+| 6   | Upload can be deleted (where, and does the URL stop?)      |        |
+| 7   | Flow offers `fileCreate` in Send Admin API request         |        |
+| 8   | Permissions Flow asked for                                 |        |
+| 9   | Flow run succeeded, `order-<number>-label.pdf` is in Files |        |
+| 10  | Deleting the Files copy stops its URL                      |        |
+| 11  | Original order URL still opens after deleting the copy     |        |
+| 12  | Largest PDF size that uploads (optional)                   |        |
+
+## After the test
+
+- Delete the test orders (or archive them) and the test files.
+- The results go into SHOPIFY-TEST.md, decision 1. That also corrects its claim that the storefront has no file upload.
+- Then the owner chooses between Flow (no server of our own) and an app backend, and AGENTS.md gets the new privacy rule.
