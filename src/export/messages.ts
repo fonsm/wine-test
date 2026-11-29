@@ -17,6 +17,16 @@ export interface ExportMessages {
   lowResolution_other: string;
   failed: string;
   labelTitle: string;
+  /** "Add to cart" in a shop page (src/embed/AddToCartPanel.tsx). */
+  cart: {
+    title: string;
+    notice: string;
+    add: string;
+    working: string;
+    done: string;
+    viewCart: string;
+    failed: string;
+  };
   calibration: {
     title: string;
     line1: string;
@@ -48,6 +58,16 @@ const en: ExportMessages = {
     '{{count}} images have less than {{dpi}} dpi at their size on the label and may look blurry in print.',
   failed: 'The PDF could not be created. Please try again.',
   labelTitle: 'Wine label',
+  cart: {
+    title: 'Order the label',
+    notice:
+      'When you add the label to the cart, its print PDF, including any photos, is sent to the shop and stored there, so the shop can print your order.',
+    add: 'Add label to cart',
+    working: 'Adding the label to the cart …',
+    done: 'The label is in the cart.',
+    viewCart: 'View cart',
+    failed: 'The label could not be added to the cart. Please try again.',
+  },
   calibration: {
     title: 'Calibration page',
     line1: 'Print this page at 100%, no scaling (“Actual size”, “Fit to page” turned off).',
@@ -81,6 +101,17 @@ const de: ExportMessages = {
     '{{count}} Bilder haben in ihrer Größe auf dem Etikett weniger als {{dpi}} dpi und können im Druck unscharf aussehen.',
   failed: 'Das PDF konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
   labelTitle: 'Weinetikett',
+  cart: {
+    title: 'Etikett bestellen',
+    notice:
+      'Wenn Sie das Etikett in den Warenkorb legen, wird sein Druck-PDF mit allen Fotos an den Shop gesendet und dort gespeichert, damit der Shop Ihre Bestellung drucken kann.',
+    add: 'Etikett in den Warenkorb',
+    working: 'Das Etikett wird in den Warenkorb gelegt …',
+    done: 'Das Etikett liegt im Warenkorb.',
+    viewCart: 'Zum Warenkorb',
+    failed:
+      'Das Etikett konnte nicht in den Warenkorb gelegt werden. Bitte versuchen Sie es erneut.',
+  },
   calibration: {
     title: 'Kalibrierseite',
     line1:

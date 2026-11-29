@@ -50,7 +50,12 @@ function mount(host: HTMLElement): void {
   const render = () => {
     createRoot(container).render(
       <StrictMode>
-        <App embedded language={config.language} initialBottleId={config.bottleId ?? undefined} />
+        <App
+          embedded
+          language={config.language}
+          initialBottleId={config.bottleId ?? undefined}
+          cart={config.cart}
+        />
       </StrictMode>,
     );
   };

@@ -10,6 +10,9 @@ import { privacyProblems, recordRequests, type AllowedSource } from './privacy';
 const SHOP = 'https://wine-shop.example';
 const PRODUCT_PATH = '/products/custom-label';
 const CDN = 'https://cdn.shop.example';
+/** The shop's AJAX cart endpoint (data-cart-add-url in product.html, plus ".js"). */
+const CART_ADD = `${SHOP}/cart/add.js`;
+const VARIANT_ID = '45123456789012';
 const ASSETS = '/extensions/test-extension/assets/';
 
 const de = createI18n('de').t;
@@ -26,11 +29,23 @@ const CONTENT_TYPES: Record<string, string> = {
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
 async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
-  await page.route(`${SHOP}/**`, (route) =>
-    new URL(route.request().url()).pathname === PRODUCT_PATH
+  await page.route(`${SHOP}/**`, (route) => {
+    const request = route.request();
+    if (request.url() === CART_ADD && request.method() === 'POST') {
+      // Like Shopify: the added line item, with the stored file's URL as the property.
+      return route.fulfill({
+        json: {
+          id: 1,
+          variant_id: Number(VARIANT_ID),
+          quantity: 1,
+          properties: { 'Label PDF': 'https://cdn.shopify.example/s/files/1/uploads/abc.pdf' },
+        },
+      });
+    }
+    return new URL(request.url()).pathname === PRODUCT_PATH
       ? route.fulfill({ path: 'e2e/shop/product.html', contentType: 'text/html' })
-      : route.fulfill({ status: 404 }),
-  );
+      : route.fulfill({ status: 404 });
+  });
   await page.route(`${CDN}/**`, (route) => {
     const { pathname } = new URL(route.request().url());
     const name = pathname.slice(ASSETS.length);
@@ -409,4 +424,89 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
     databases: (await indexedDB.databases()).length,
   }));
   expect(stored).toEqual({ local: [], session: [], cookie: '', workers: 0, databases: 0 });
+});
+
+/** A label with the user's own text and photo, as in the full flow above. */
+async function makeLabel(page: Page) {
+  await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
+    timeout: 20_000,
+  });
+  await page
+    .getByRole('group', { name: de('templates:templates') })
+    .getByRole('button', { name: de('templates:templateNames.classic') })
+    .click();
+  const layers = page.getByRole('list', { name: de('editor:layers') });
+  await layers.getByRole('button', { name: 'Spätburgunder' }).click();
+  await page.getByLabel(de('editor:fields.text'), { exact: true }).fill(USER_TEXT);
+  await chooseFile(page, IMAGE_INPUT, PHOTO_NAME, 'image/jpeg', {
+    canvas: { type: 'image/jpeg', width: 1200, height: 900 },
+  });
+  await expect(layers.getByRole('button', { name: de('editor:imageLayer') })).toBeVisible();
+}
+
+test("Add to cart: after the notice, one POST with the PDF to the shop's own cart, nothing else", async ({
+  page,
+}) => {
+  const { requests: recordedRequests } = await openShop(page);
+  await makeLabel(page);
+
+  const button = page.getByRole('button', { name: de('export:cart.add') });
+  await expect(page.getByText(de('export:cart.notice'))).toBeVisible();
+  await expect(button).toHaveAccessibleDescription(de('export:cart.notice'));
+
+  const sent = page.waitForRequest((request) => request.method() !== 'GET');
+  await button.click();
+  const upload = await sent;
+  await expect(page.getByTestId('cart-status')).toContainText(de('export:cart.done'));
+  await expect(page.getByRole('link', { name: de('export:cart.viewCart') })).toHaveAttribute(
+    'href',
+    '/cart',
+  );
+
+  // The request: the shop's own cart endpoint, the variant, quantity 1 and the PDF only.
+  expect(upload.method()).toBe('POST');
+  expect(upload.url()).toBe(CART_ADD);
+  // As text: the PDF's bytes are not exact here, but the form's parts and markers are.
+  const body = upload.postData() ?? '';
+  expect([...body.matchAll(/; name="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    'id',
+    'quantity',
+    'properties[Label PDF]',
+  ]);
+  expect(body).toMatch(new RegExp(`name="id"\\r\\n\\r\\n${VARIANT_ID}\\r\\n`));
+  expect(body).toMatch(/name="quantity"\r\n\r\n1\r\n/);
+  expect(body).toContain('filename="wine-label.pdf"');
+  expect(body).toContain('Content-Type: application/pdf');
+  expect(body).toContain('%PDF-');
+  // The user's data is only inside the PDF: not in the address, the headers or the file name.
+  const outside = [upload.url(), ...Object.values(await upload.allHeaders())].join('\n');
+  expect(outside).not.toContain(USER_TEXT);
+  expect(outside).not.toContain(PHOTO_NAME);
+  expect(body).not.toContain(PHOTO_NAME);
+
+  // Every other request follows the usual rules, and this was the only one that sent data.
+  const requests = await recordedRequests();
+  const others = requests.filter(
+    (request) => !(request.method === 'POST' && request.url === CART_ADD),
+  );
+  expect(requests.length - others.length).toBe(1);
+  expect(privacyProblems(others, { sources: SOURCES, userData: [USER_TEXT, PHOTO_NAME] })).toEqual(
+    [],
+  );
+});
+
+test.describe('when the shop refuses', () => {
+  // The browser itself logs the refused request (HTTP 422) as a console error.
+  test.use({ expectedConsoleErrors: [/status of 422/] });
+
+  test('Add to cart says so', async ({ page }) => {
+    await openShop(page);
+    // Registered last, so it answers instead of the shop route in openShop.
+    await page.route(CART_ADD, (route) =>
+      route.fulfill({ status: 422, json: { status: 422, description: 'Sold out' } }),
+    );
+    await makeLabel(page);
+    await page.getByRole('button', { name: de('export:cart.add') }).click();
+    await expect(page.getByRole('alert')).toHaveText(de('export:cart.failed'));
+  });
 });
