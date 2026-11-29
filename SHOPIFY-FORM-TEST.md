@@ -77,7 +77,7 @@ Fill in during the test.
 | 6   | Outside (`form="<id>"`): the form has an id                 | Yes                                                        |         |       |
 | 7   | Outside: cart item has **Label PDF**                        | Yes (2026-11-29)                                           |         |       |
 | 8   | "Buy it now": checkout shows **Label PDF**                  | Yes (2026-11-29)                                           | –       | –     |
-| 9   | Order shows **Label PDF**; Flow copied it into Files        |                                                            | –       | –     |
+| 9   | Order shows **Label PDF**; Flow copied it into Files        | Yes (2026-11-29), Bogus Gateway test order                 | –       | –     |
 
 ## After the test
 
