@@ -74,8 +74,8 @@ Fill in during the test.
 | 3   | Inside: the shop's answer (HTTP status)                     | Not written down                                           |         |       |
 | 4   | Inside: cart item has **Label PDF** and the link opens      | Yes (2026-11-29): in the cart, the link opens the test PDF |         |       |
 | 5   | Inside: the cart has the selected variant                   | Yes                                                        |         |       |
-| 6   | Outside (`form="<id>"`): the form has an id                 |                                                            |         |       |
-| 7   | Outside: cart item has **Label PDF**                        |                                                            |         |       |
+| 6   | Outside (`form="<id>"`): the form has an id                 | Yes                                                        |         |       |
+| 7   | Outside: cart item has **Label PDF**                        | Yes (2026-11-29)                                           |         |       |
 | 8   | "Buy it now": checkout shows **Label PDF**                  |                                                            | –       | –     |
 | 9   | Order shows **Label PDF**; Flow copied it into Files        |                                                            | –       | –     |
 
