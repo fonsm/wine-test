@@ -2,7 +2,7 @@
    here: embedded, they turn into container queries on the app's own width (shadowCss.ts),
    but the popup is sized by the window. */
 
-/* The checkbox sits in the theme's product column: no page background of its own. */
+/* The block sits in the theme's product column: no page background of its own. */
 .wld-root.label-option-root {
   background: transparent;
 }
@@ -13,29 +13,21 @@
   padding: 8px 0;
 }
 
-.label-option-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.label-option-check input {
-  width: 22px;
-  height: 22px;
+.label-option-notice,
+.label-option-saved {
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .label-option-notice {
-  margin: 0;
   color: var(--color-muted);
   font-size: 0.875rem;
 }
 
-.label-option-edit {
+.label-option-saved {
+  font-weight: 600;
+}
+
+.label-option-button {
   justify-self: start;
 }
 

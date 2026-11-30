@@ -19,8 +19,9 @@ export interface ExportMessages {
   labelTitle: string;
   /** The personalised label in a shop page (src/embed/LabelOption.tsx, SaveLabelPanel.tsx). */
   label: {
-    checkbox: string;
     notice: string;
+    design: string;
+    saved: string;
     edit: string;
     required: string;
     dialogTitle: string;
@@ -63,8 +64,9 @@ const en: ExportMessages = {
   failed: 'The PDF could not be created. Please try again.',
   labelTitle: 'Wine label',
   label: {
-    checkbox: 'Add personalised label',
     notice: 'Your label, including any photos, is sent to the shop with your order.',
+    design: 'Design label',
+    saved: 'Your personalised label is saved.',
     edit: 'Edit label',
     required: 'Please design your personalised label first.',
     dialogTitle: 'Design your label',
@@ -110,8 +112,9 @@ const de: ExportMessages = {
   failed: 'Das PDF konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
   labelTitle: 'Weinetikett',
   label: {
-    checkbox: 'Personalisiertes Etikett hinzufügen',
     notice: 'Ihr Etikett wird mit allen Fotos zusammen mit Ihrer Bestellung an den Shop gesendet.',
+    design: 'Etikett gestalten',
+    saved: 'Ihr personalisiertes Etikett ist gespeichert.',
     edit: 'Etikett bearbeiten',
     required: 'Bitte gestalten Sie zuerst Ihr personalisiertes Etikett.',
     dialogTitle: 'Etikett gestalten',

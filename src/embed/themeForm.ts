@@ -53,6 +53,7 @@ export class ThemeForm {
   private readonly attached = new WeakMap<HTMLInputElement, File | null>();
   private readonly listeners = new Set<(state: ThemeFormState) => void>();
   private readonly refusedListeners = new Set<() => void>();
+  private readonly pickedListeners = new Set<(choice: LabelChoice) => void>();
   private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor(
@@ -90,17 +91,21 @@ export class ThemeForm {
     const later = () => {
       this.syncSoon();
     };
+    const changed = (event: Event) => {
+      this.picked(event);
+      this.syncSoon();
+    };
     // Capture: before the browser checks the form for a click on its submit button.
     this.doc.addEventListener('click', sync, true);
     this.doc.addEventListener('submit', sync, true);
-    this.doc.addEventListener('change', later, true);
+    this.doc.addEventListener('change', changed, true);
     const observer = new MutationObserver(later);
     observer.observe(this.doc.body, { childList: true, subtree: true });
     this.sync();
     return () => {
       this.doc.removeEventListener('click', sync, true);
       this.doc.removeEventListener('submit', sync, true);
-      this.doc.removeEventListener('change', later, true);
+      this.doc.removeEventListener('change', changed, true);
       observer.disconnect();
       this.timers.forEach(clearTimeout);
     };
@@ -109,6 +114,33 @@ export class ThemeForm {
   subscribe(listener: (state: ThemeFormState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Called when the shopper picks one of the label's values in the theme's picker. Only real
+   * clicks or keys count, not the app's own choose() and not the theme's script.
+   */
+  onPicked(listener: (choice: LabelChoice) => void): () => void {
+    this.pickedListeners.add(listener);
+    return () => this.pickedListeners.delete(listener);
+  }
+
+  private picked(event: Event): void {
+    const { target } = event;
+    if (!event.isTrusted) return;
+    let value: string | null = null;
+    if (target instanceof HTMLInputElement && target.type === 'radio' && target.checked) {
+      value = target.value;
+    } else if (target instanceof HTMLSelectElement) {
+      value = target.value;
+    }
+    const choice: LabelChoice | null =
+      value === this.config.personalisedValue
+        ? 'personalised'
+        : value === this.config.originalValue
+          ? 'original'
+          : null;
+    if (choice) for (const listener of this.pickedListeners) listener(choice);
   }
 
   /** Called when the browser refused a form because the label is missing. */

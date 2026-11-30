@@ -64,7 +64,7 @@ npm run preview   # serve dist/ locally at http://localhost:4173
 
 For the Shopify test (a theme app extension on a product page), the app can run inside another page. `dist-embed/` is one flat folder, as a theme extension's `assets/` folder needs: `wine-label-designer.js`, `wine-label-designer.css`, and the chunks, fonts and thumbnails (`wld-*`). It contains only file types a theme app extension accepts (`.js`, `.css`, `.png` and a few more; checked on every build), so the fonts are built as scripts, see below. The script finds all other files next to itself, so they can be served from Shopify's CDN.
 
-The shop's product page needs one element, below the theme's "Add to cart", and the script:
+The shop's product page needs one element, directly below the theme's variant picker, and the script:
 
 ```html
 <div
@@ -116,9 +116,9 @@ In a theme app extension, the block's Liquid writes this from the metaobjects. A
 
 How the embedded app behaves:
 
-- The element shows only the checkbox **"Add personalised label"**; the designer opens in a **popup** (a modal `<dialog>`, the full window on phones, at most 1200 px wide on large screens). See "Orders" below.
+- The element shows a short notice and **"Design label"** (after saving: **"Edit label"**); the designer opens in a **popup** (a modal `<dialog>`, the full window on phones, at most 1200 px wide on large screens). See "Orders" below.
 - It lives in a **shadow root** on that element, so the theme's CSS does not reach it and its CSS does not reach the theme. Inherited styles are reset (including the text direction, so a right-to-left shop page does not mirror the app), and `rem` sizes are turned into `px`, because themes change the page's root font size. The layout breakpoints follow the app's own width (container queries), not the window's (`src/embed/shadowCss.ts`); in the popup, the app has its own root, so they follow the popup's width.
-- **Width of the block:** it takes the full width the theme gives the block. Where a theme sizes blocks by their content (an inline-block, a grid `auto` column), it is 320 px wide at most and shrinks to a narrower, padded phone section instead of sticking out. The theme's CSS on the element itself beats the app's `:host` rule, so the shop's block repeats the layout inline: `style="display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; max-width: 100%"` (`e2e/embed.spec.ts` checks the checkbox block in five theme layouts at 1280 px and on a padded 320 px phone).
+- **Width of the block:** it takes the full width the theme gives the block. Where a theme sizes blocks by their content (an inline-block, a grid `auto` column), it is 320 px wide at most and shrinks to a narrower, padded phone section instead of sticking out. The theme's CSS on the element itself beats the app's `:host` rule, so the shop's block repeats the layout inline: `style="display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; max-width: 100%"` (`e2e/embed.spec.ts` checks the block in five theme layouts at 1280 px and on a padded 320 px phone).
 - It has **no page title, no `<main>` and no language switch**, follows the shop's language, and never changes the shop's document (title, `lang`) or stores anything, not even the language. Outside its element, it only adds its PDF field to the theme's product forms and selects the label in the theme's variant picker (`src/embed/themeForm.ts`).
 - The label fonts are added to the page with the FontFace API (font rules inside a shadow root are ignored), from the same rules as `src/fonts/fonts.css`, under **the app's own names** (for example "WLD Playfair Display"). A theme can have a font with the same name, hosted elsewhere; the app must never make the browser load it. For the same reason, a font name the app does not know (for example from a design file) is shown in a generic font instead of being looked up on the page, and the interface itself uses only generic fonts (`system-ui, sans-serif`), in the standalone app too. Shopify accepts no font files in an extension, so each font is built into its own script that holds the unchanged font as a `data:` URL. The app loads that script the first time a label uses the font, then adds the font to the page (`src/embed/fontFaces.ts`). So, like before, a font loads only when a label uses it; it is about a third larger (about 7.4 MB for the whole folder instead of 6 MB), and less after compression.
 - **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data. The app itself sends nothing; the theme's "Add to cart" sends the label (the order upload below).
@@ -135,7 +135,7 @@ src/
   app/        header and language switch
   editor/     label editor: canvas (Konva), panels, state with undo/redo
   embed/      the embedded version for a shop page: settings from the page, shadow root, fonts,
-              the label checkbox and popup, the bridge to the theme's product form
+              the label block and popup, the bridge to the theme's product form
   export/     PDF export (pdf-lib): layout plan, writer, calibration page
   fonts/      bundled fonts (files in src/assets/fonts/)
   i18n/       i18next setup, language detection and storage, translation checks
@@ -181,13 +181,15 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 
 ### Orders: the personalised label
 
-Decided by the project owner on 2026-11-29 and changed to the theme's own form on 2026-11-30 (AGENTS.md, "Order upload"; the tests that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md), [SHOPIFY-FORM-TEST.md](SHOPIFY-FORM-TEST.md) and [SHOPIFY-VARIANT-TEST.md](SHOPIFY-VARIANT-TEST.md)). The theme's own "Add to cart" stays; the app adds a checkbox below it.
+Decided by the project owner on 2026-11-29 and changed to the theme's own form on 2026-11-30 (AGENTS.md, "Order upload"; the tests that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md), [SHOPIFY-FORM-TEST.md](SHOPIFY-FORM-TEST.md) and [SHOPIFY-VARIANT-TEST.md](SHOPIFY-VARIANT-TEST.md)). The theme's own variant picker and "Add to cart" stay; the app adds a small block directly below the picker (decided by the owner on 2026-11-30, in place of a checkbox).
 
 - **The label is a variant.** Each wine with a personalised label has the product option **Label** with the values **Original label** and **Personalised label**; the personalised variants have the higher price, so the surcharge is **per bottle** (decided by the owner). The block settings name the option and both values.
-- **The checkbox "Add personalised label"**, with a short notice that the label, including any photos, is sent to the shop with the order (linked with `aria-describedby`). Ticking it opens the designer in the popup.
-- **"Save label"** in the popup, with the full notice before the button: creates the print PDF (page in label size, with bleed), attaches it as the hidden file field `properties[Label PDF]` (file name `wine-label.pdf`) to **every product form of this product** on the page (themes have a second one, for example a sticky bar; other products' forms are left alone), and selects **Personalised label** in the theme's own picker, so the theme shows the price. The popup closes, the checkbox is ticked, and **"Edit label"** opens the popup again with the design.
+- **Picking "Personalised label"** in the theme's own picker opens the designer in the popup, as long as no label is saved. Only a real click or key counts; a page opened with that variant does not open the popup by itself.
+- **The block** shows a short notice that the label, including any photos, is sent to the shop with the order, and **"Design label"** (linked to the notice with `aria-describedby`), which selects "Personalised label" and opens the popup. Once a label is saved and the personalised variant is selected: "Your personalised label is saved." and **"Edit label"**, which opens the popup again with the design.
+- **"Save label"** in the popup, with the full notice before the button: creates the print PDF (page in label size, with bleed), attaches it as the hidden file field `properties[Label PDF]` (file name `wine-label.pdf`) to **every product form of this product** on the page (themes have a second one, for example a sticky bar; other products' forms are left alone), and keeps **Personalised label** selected, so the theme shows its price. The popup closes.
+- **Closing the popup without a saved label** (the close button or Escape) selects **Original label** again, so the shopper is not left with the higher price and a refused "Add to cart".
 - **The theme's "Add to cart"** sends the product, the selected variant and the PDF to the shop's own cart. The app itself sends nothing.
-- **Unticking** selects **Original label** again and removes the PDF. With any variant other than a personalised one, the field is disabled, so the PDF is never sent with it (also when the shopper picks "Original label" in the theme's picker).
+- **"Original label"** in the theme's picker: with any variant other than a personalised one, the field is disabled, so the PDF is never sent with it. The saved label stays in memory: picking "Personalised label" again attaches it again, without the popup.
 - **Guard:** while a personalised variant is selected without a saved label, the field is required and empty: the browser refuses the form with "Please design your personalised label first." and the block shows the same message.
 - **"Buy it now" must be turned off** on products with a personalised label (theme editor → product template → **Buy buttons** → **Show dynamic checkout buttons**). It carries a saved label, but it gets past the guard (SHOPIFY-VARIANT-TEST.md, decided by the owner on 2026-11-30).
 

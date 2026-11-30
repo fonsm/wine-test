@@ -72,12 +72,18 @@ const SOURCES: AllowedSource[] = [
 ];
 
 const bottles = (page: Page) => page.getByRole('group', { name: de('templates:bottles') });
-const checkbox = (page: Page) => page.getByRole('checkbox', { name: de('export:label.checkbox') });
 const popup = (page: Page) => page.getByRole('dialog', { name: de('export:label.dialogTitle') });
+/** The block's button that opens the popup (before a label is saved). */
+const designButton = (page: Page) => page.getByRole('button', { name: de('export:label.design') });
+/** The block's short privacy notice, a paragraph as wide as the block. */
+const blockNotice = (page: Page) => page.getByText(de('export:label.notice'));
+/** A value in the theme's own variant picker (e2e/shop/product.html). */
+const radio = (page: Page, value: string) =>
+  page.locator(`[data-theme-picker] input[value="${value}"]`);
 
-/** The designer opens in a popup from the checkbox below the theme's "Add to cart". */
+/** The designer opens in a popup when the shopper picks "Personalised label" in the theme. */
 async function openPopup(page: Page) {
-  await checkbox(page).click();
+  await radio(page, 'Personalised label').check();
   await expect(popup(page)).toBeVisible();
 }
 
@@ -110,7 +116,8 @@ test("runs in the shop page in the shop's language, with the shop's bottles", as
   expect(await page.locator('html').getAttribute('lang')).toBe('de');
   await expect(page.locator('main')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Eigenes Etikett');
-  await expect(page.locator('[data-theme-product] input[value="Original label"]')).toBeChecked();
+  // Opened from the theme's picker: the personalised label is selected there.
+  await expect(radio(page, 'Personalised label')).toBeChecked();
   await expect(page.getByRole('button', { name: 'Deutsch (DE)' })).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
@@ -175,7 +182,7 @@ test('in the popup on a wide screen, and on a right-to-left page, the layout hol
   }
   for (const target of [
     page.getByRole('button', { name: de('editor:addText') }),
-    page.getByText(de('export:label.checkbox')),
+    blockNotice(page),
   ]) {
     expect(await target.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
   }
@@ -186,9 +193,9 @@ test('takes the full width also in theme layouts that size blocks to their conte
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openShop(page);
-  await expect(checkbox(page)).toBeVisible();
+  await expect(designButton(page)).toBeVisible();
   const host = page.locator('#wine-label-designer');
-  const panel = page.getByText(de('export:label.checkbox'));
+  const panel = blockNotice(page);
 
   // How themes lay out the blocks of a section (the designer's element is a child of <main>).
   // Flex and block layouts give the block a width: the designer takes all of it. Layouts that
@@ -248,7 +255,7 @@ test('takes the full width also in theme layouts that size blocks to their conte
       .catch(() => undefined);
     expect(await width(), name).toBeGreaterThanOrEqual(minimum);
     expect(await width(), name).toBeLessThanOrEqual(available + 1);
-    // The checkbox and its text inside are usable at that width.
+    // The block's notice and button inside are usable at that width.
     expect((await panel.boundingBox())?.width ?? 0, name).toBeGreaterThan(200);
   }
 });
@@ -258,7 +265,7 @@ test('fits padded sections on a small phone in every theme layout, without sidew
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openShop(page);
-  await expect(checkbox(page)).toBeVisible();
+  await expect(designButton(page)).toBeVisible();
   const host = page.locator('#wine-label-designer');
 
   // Themes pad their sections, so less than the 320 px fallback is left. The block must
@@ -334,8 +341,8 @@ test('no accessibility problems in the embedded block (WCAG 2.2 A and AA, as a11
   ]) {
     await page.setViewportSize(size);
     await openShop(page);
-    // The checkbox below the theme's button (the open popup: see 'personalised label' below).
-    await expect(checkbox(page)).toBeVisible();
+    // The block below the theme's picker (the open popup: see 'personalised label' below).
+    await expect(designButton(page)).toBeVisible();
     // Only the app: the shop page around it is the theme's responsibility.
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -447,14 +454,13 @@ async function makeLabel(page: Page) {
   await expect(layers.getByRole('button', { name: de('editor:imageLayer') })).toBeVisible();
 }
 
-// The personalised label (AGENTS.md, "Order upload"): a checkbox below the theme's "Add to
-// cart" opens the designer in a popup; "Save label" attaches the PDF to the theme's product
-// forms and selects the personalised variant. The theme's own button sends it.
+// The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the
+// theme's own picker (or "Design label" in the block) opens the designer in a popup; "Save
+// label" attaches the PDF to the theme's product forms. The theme's own button sends it.
 test.describe('personalised label in a popup', () => {
   const themeAdd = (page: Page) => page.locator('#product-form-main button');
   const price = (page: Page) => page.locator('[data-theme-price]');
-  const radio = (page: Page, value: string) =>
-    page.locator(`[data-theme-picker] input[value="${value}"]`);
+  const editButton = (page: Page) => page.getByRole('button', { name: de('export:label.edit') });
 
   /** The theme's cart requests: the names of the form's parts, and the whole body. */
   function cartPosts(page: Page) {
@@ -476,14 +482,14 @@ test.describe('personalised label in a popup', () => {
     await expect(popup(page)).toBeHidden({ timeout: 20_000 });
   }
 
-  test('shows the checkbox with its notice; the original label is ordered without a PDF', async ({
+  test('shows "Design label" with its notice; the original label is ordered without a PDF', async ({
     page,
   }) => {
     const posts = cartPosts(page);
     await openShop(page);
-    await expect(checkbox(page)).not.toBeChecked();
-    await expect(checkbox(page)).toHaveAccessibleDescription(de('export:label.notice'));
+    await expect(designButton(page)).toHaveAccessibleDescription(de('export:label.notice'));
     expect(de('export:label.notice')).toMatch(/Fotos/);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
     await expect(popup(page)).toBeHidden();
 
     await themeAdd(page).click();
@@ -492,14 +498,51 @@ test.describe('personalised label in a popup', () => {
     expect(posts[0]?.body).toMatch(/name="id"\r\n\r\n101\r\n/);
   });
 
+  test('"Design label" selects the personalised label and opens the popup', async ({ page }) => {
+    await openShop(page);
+    await designButton(page).click();
+    await expect(popup(page)).toBeVisible();
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(price(page)).toHaveText('17,00 €');
+  });
+
+  test('closing the popup without saving goes back to the original label', async ({ page }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await openPopup(page);
+    await expect(price(page)).toHaveText('17,00 €');
+    await popup(page)
+      .getByRole('button', { name: de('export:label.close') })
+      .click();
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+    await expect(price(page)).toHaveText('12,00 €');
+
+    // Escape closes it the same way.
+    await openPopup(page);
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+  });
+
   test('refuses "Add to cart" for the personalised variant without a label, and says why', async ({
     page,
   }) => {
     const posts = cartPosts(page);
     await openShop(page);
-    await expect(checkbox(page)).toBeVisible();
-    await radio(page, 'Personalised label').check();
+    await expect(designButton(page)).toBeVisible();
+    // Selected without a click by the shopper, as when the page opens with that variant: the
+    // popup does not open by itself.
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await expect(price(page)).toHaveText('17,00 €');
+    await expect(popup(page)).toBeHidden();
 
     await themeAdd(page).click();
     await expect(page.getByRole('alert')).toHaveText(de('export:label.required'));
@@ -509,7 +552,6 @@ test.describe('personalised label in a popup', () => {
     expect(message).toBe(de('export:label.required'));
     await page.waitForTimeout(300);
     expect(posts).toEqual([]);
-    await expect(checkbox(page)).not.toBeChecked();
   });
 
   test('Save label attaches the PDF, the theme sends it; the app itself sends nothing', async ({
@@ -519,7 +561,9 @@ test.describe('personalised label in a popup', () => {
     const { requests: recordedRequests } = await openShop(page);
     await saveLabel(page);
 
-    await expect(checkbox(page)).toBeChecked();
+    await expect(page.getByText(de('export:label.saved'))).toBeVisible();
+    await expect(editButton(page)).toBeVisible();
+    await expect(designButton(page)).toHaveCount(0);
     await expect(radio(page, 'Personalised label')).toBeChecked();
     await expect(price(page)).toHaveText('17,00 €');
     for (const form of ['#product-form-main', '#product-form-sticky']) {
@@ -549,41 +593,42 @@ test.describe('personalised label in a popup', () => {
       privacyProblems(others, { sources: SOURCES, userData: [USER_TEXT, PHOTO_NAME] }),
     ).toEqual([]);
 
-    // "Edit label" opens the popup again, with the design kept.
-    await page.getByRole('button', { name: de('export:label.edit') }).click();
+    // "Edit label" opens the popup again, with the design kept; closing it keeps the label.
+    await editButton(page).click();
     await expect(popup(page)).toBeVisible();
     await expect(
       popup(page)
         .getByRole('list', { name: de('editor:layers') })
-        .getByRole('button', {
-          name: USER_TEXT,
-        }),
+        .getByRole('button', { name: USER_TEXT }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(editButton(page)).toBeVisible();
   });
 
-  test('unticking, or picking the original label in the theme, sends no PDF', async ({ page }) => {
+  test('the original label is sent without the PDF; back to personalised, the label is kept', async ({
+    page,
+  }) => {
     const posts = cartPosts(page);
     await openShop(page);
     await saveLabel(page);
-    await expect(checkbox(page)).toBeChecked();
 
-    await checkbox(page).click();
-    await expect(checkbox(page)).not.toBeChecked();
-    await expect(radio(page, 'Original label')).toBeChecked();
-    await expect(price(page)).toHaveText('12,00 €');
+    await radio(page, 'Original label').check();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    await expect(designButton(page)).toBeVisible();
     await themeAdd(page).click();
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]?.names).toEqual(['id', 'quantity']);
 
-    // Saved again, then the shopper picks the original label in the theme's own picker.
-    await saveLabel(page);
-    await expect(checkbox(page)).toBeChecked();
-    await radio(page, 'Original label').check();
-    await expect(checkbox(page)).not.toBeChecked();
-    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    // Back to the personalised label: the saved label is attached again, without the popup.
+    await radio(page, 'Personalised label').check();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('102');
+    await expect(editButton(page)).toBeVisible();
+    await expect(popup(page)).toBeHidden();
     await themeAdd(page).click();
     await expect.poll(() => posts.length).toBe(2);
-    expect(posts[1]?.names).toEqual(['id', 'quantity']);
+    expect(posts[1]?.names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
   });
 
   test('the popup fills a phone screen and has no accessibility problems', async ({ page }) => {
@@ -593,7 +638,7 @@ test.describe('personalised label in a popup', () => {
     ]) {
       await page.setViewportSize(size);
       await openShop(page);
-      await checkbox(page).click();
+      await designButton(page).click();
       await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
         timeout: 20_000,
       });

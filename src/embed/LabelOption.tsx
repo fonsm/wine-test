@@ -1,8 +1,9 @@
-// The personalised label on a shop's product page (AGENTS.md, "Order upload"): a checkbox
-// below the theme's own "Add to cart". Ticking it opens the designer in a popup; "Save label"
-// there attaches the PDF to the theme's product form and selects the personalised variant
-// (themeForm.ts). Unticking selects the original label and removes the PDF. The design stays
-// in memory until the page is reloaded, so "Edit label" opens it again.
+// The personalised label on a shop's product page (AGENTS.md, "Order upload"). Picking
+// "Personalised label" in the theme's own variant picker opens the designer in a popup, as
+// does "Design label" in this block; "Save label" there attaches the PDF to the theme's product
+// form (themeForm.ts). Closing the popup without a saved label goes back to the original label.
+// The shop places the block directly below the variant picker, so "Edit label" is next to it.
+// The design and the saved label stay in memory until the page is reloaded.
 import { useEffect, useId, useRef, useState } from 'react';
 import { App } from '../App';
 import type { Language } from '../i18n';
@@ -27,36 +28,35 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   // The designer is created on the first opening, then kept (with the design) while closed.
   const [opened, setOpened] = useState(false);
 
+  function open() {
+    setOpened(true);
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }
+
   useEffect(() => {
-    const stopState = themeForm.subscribe((next) => {
-      setState(next);
-      if (next.saved || !next.personalised) setRefused(false);
-    });
-    const stopRefused = themeForm.onRefused(() => {
-      setRefused(true);
-    });
-    const stop = themeForm.start();
+    const stops = [
+      themeForm.subscribe((next) => {
+        setState(next);
+        if (next.saved || !next.personalised) setRefused(false);
+      }),
+      themeForm.onRefused(() => {
+        setRefused(true);
+      }),
+      themeForm.onPicked((choice) => {
+        if (choice === 'personalised' && !themeForm.state().saved) open();
+      }),
+      themeForm.start(),
+    ];
     return () => {
-      stopState();
-      stopRefused();
-      stop();
+      for (const stop of stops) stop();
     };
   }, [themeForm]);
 
-  const checked = state.personalised && state.saved;
+  const labelReady = state.personalised && state.saved;
 
-  function open() {
-    setOpened(true);
-    dialog.current?.showModal();
-  }
-
-  function toggle() {
-    if (checked) {
-      themeForm.setPdf(null);
-      themeForm.choose('original');
-    } else {
-      open();
-    }
+  function design() {
+    open();
+    themeForm.choose('personalised');
   }
 
   function save(pdf: Uint8Array) {
@@ -65,26 +65,43 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
     dialog.current?.close();
   }
 
+  /** Closed without a saved label: back to the original label, so the price is right again. */
+  function closed() {
+    if (!themeForm.state().saved) themeForm.choose('original');
+  }
+
   return (
     <div className="label-option">
-      <label className="label-option-check">
-        <input type="checkbox" checked={checked} aria-describedby={noticeId} onChange={toggle} />{' '}
-        {t('export:label.checkbox')}
-      </label>
-      <p id={noticeId} className="label-option-notice">
-        {t('export:label.notice')}
-      </p>
-      {state.saved && (
-        <button type="button" className="label-option-edit" onClick={open}>
-          {t('export:label.edit')}
-        </button>
+      {labelReady ? (
+        <>
+          <p className="label-option-saved" role="status">
+            {t('export:label.saved')}
+          </p>
+          <button type="button" className="label-option-button" onClick={open}>
+            {t('export:label.edit')}
+          </button>
+        </>
+      ) : (
+        <>
+          <p id={noticeId} className="label-option-notice">
+            {t('export:label.notice')}
+          </p>
+          <button
+            type="button"
+            className="label-option-button"
+            aria-describedby={noticeId}
+            onClick={design}
+          >
+            {t('export:label.design')}
+          </button>
+        </>
       )}
       {refused && (
         <p role="alert" className="label-option-alert">
           {t('export:label.required')}
         </p>
       )}
-      <dialog ref={dialog} className="label-dialog" aria-labelledby={titleId}>
+      <dialog ref={dialog} className="label-dialog" aria-labelledby={titleId} onClose={closed}>
         <div className="label-dialog-header">
           <h2 id={titleId}>{t('export:label.dialogTitle')}</h2>
           <button

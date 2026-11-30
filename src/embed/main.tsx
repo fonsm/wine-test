@@ -3,8 +3,8 @@
 // shop language, the product's bottle, the label option and JSON scripts with the shop's
 // bottles and the product's variants, see config.ts), and loads wine-label-designer.js as a
 // module script.
-// The element shows the checkbox "Add personalised label"; the designer opens in a popup
-// (LabelOption.tsx). The app lives in a shadow root on that element, so the shop theme's CSS
+// The element shows "Design label" (or "Edit label"); the designer opens in a popup, also when
+// the shopper picks the personalised label in the theme's picker (LabelOption.tsx). The app lives in a shadow root on that element, so the shop theme's CSS
 // and the app's CSS stay apart. Its files (chunks, fonts, pictures) load next to this script,
 // from the shop's CDN. Outside its element, it only adds its PDF field to the theme's product
 // forms and selects the label in the theme's picker (themeForm.ts). It stores nothing.
