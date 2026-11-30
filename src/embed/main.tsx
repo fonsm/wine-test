@@ -24,10 +24,16 @@ function mount(host: HTMLElement): void {
     {
       language: host.dataset.language,
       bottle: host.dataset.bottle,
-      bottlesJson: host.querySelector('script[type="application/json"]')?.textContent ?? null,
+      bottlesJson:
+        host.querySelector('script[type="application/json"]:not([data-product])')?.textContent ??
+        null,
       variantId: host.dataset.variantId,
       cartAddUrl: host.dataset.cartAddUrl,
       cartUrl: host.dataset.cartUrl,
+      productJson: host.querySelector('script[data-product]')?.textContent ?? null,
+      labelOption: host.dataset.labelOption,
+      labelValue: host.dataset.labelValue,
+      originalValue: host.dataset.originalValue,
     },
     navigator.languages,
   );

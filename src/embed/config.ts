@@ -3,6 +3,9 @@
 //        data-variant-id="45123456789012" data-cart-add-url="/cart/add" data-cart-url="/cart">
 //     <script type="application/json">[ …bottles from the shop's metaobjects… ]</script>
 //   </div>
+// For the personalised label (a variant of the product), also data-label-option="Label",
+// data-label-value="Personalised label", data-original-value="Original label" and
+//     <script type="application/json" data-product>{ "options": […], "variants": […] }</script>
 // Everything is read from the page itself; nothing is fetched. The bottle data is typed in the
 // shop admin, so every bottle is checked like a built-in one, and bad bottles are skipped.
 import { z } from 'zod';
@@ -27,6 +30,32 @@ export interface EmbedInput {
   cartAddUrl: string | undefined;
   /** data-cart-url: the shop's cart page, for example "/cart". */
   cartUrl: string | undefined;
+  /** The text of the JSON script with the product's options and variants, or null. */
+  productJson: string | null;
+  /** data-label-option: the product option for the label, for example "Label". */
+  labelOption: string | undefined;
+  /** data-label-value: its value for a personalised label, for example "Personalised label". */
+  labelValue: string | undefined;
+  /** data-original-value: its value without one, for example "Original label". */
+  originalValue: string | undefined;
+}
+
+/** A variant of the product, with its option values in the order of the product's options. */
+export interface ProductVariant {
+  id: string;
+  options: string[];
+}
+
+/**
+ * The personalised label is a variant of the product with a higher price (decided by the
+ * project owner, 2026-11-29): the product option `optionIndex` has a value for it and one for
+ * the original label.
+ */
+export interface LabelOrderConfig {
+  optionIndex: number;
+  personalisedValue: string;
+  originalValue: string;
+  variants: ProductVariant[];
 }
 
 /** Where and with what the label is added to the shop's cart (AGENTS.md, "Order upload"). */
@@ -46,6 +75,8 @@ export interface EmbedConfig {
   bottleId: string | null;
   /** The cart, or null: then the app offers no "Add to cart" (as in the standalone app). */
   cart: CartConfig | null;
+  /** The label variant, or null: then the app offers no personalised label. */
+  labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
   warnings: string[];
 }
@@ -133,6 +164,54 @@ function parseCart(input: EmbedInput, warnings: string[]): CartConfig | null {
   return { variantId, addUrl: `${cartAddUrl}.js`, cartUrl };
 }
 
+/** Shopify allows at most 3 options and 2048 variants per product. */
+const productSchema = z.object({
+  options: z.array(z.string()).min(1).max(3),
+  variants: z
+    .array(
+      z.object({
+        id: z.union([z.number().int().positive(), z.string().regex(VARIANT_ID)]),
+        options: z.array(z.string()),
+      }),
+    )
+    .min(1)
+    .max(2048),
+});
+
+function parseLabelOrder(input: EmbedInput, warnings: string[]): LabelOrderConfig | null {
+  const { productJson, labelOption, labelValue, originalValue } = input;
+  const given = [productJson, labelOption, labelValue, originalValue];
+  if (given.every((value) => value === undefined || value === null)) return null;
+  const fail = (problem: string) => {
+    warnings.push(`No personalised label: ${problem}.`);
+    return null;
+  };
+  let data: unknown;
+  try {
+    data = JSON.parse(productJson ?? '');
+  } catch {
+    return fail("the product's data is missing or not valid JSON");
+  }
+  const product = productSchema.safeParse(data);
+  if (!product.success)
+    return fail(`the product's data is wrong (${describe(product.error.issues)})`);
+  if (!labelOption || !labelValue || !originalValue || labelValue === originalValue) {
+    return fail('the label option or its values are missing in the block settings');
+  }
+  const optionIndex = product.data.options.indexOf(labelOption);
+  if (optionIndex < 0) return fail(`the product has no option "${labelOption}"`);
+  const variants = product.data.variants.map((variant) => ({
+    id: String(variant.id),
+    options: variant.options,
+  }));
+  for (const value of [labelValue, originalValue]) {
+    if (!variants.some((variant) => variant.options[optionIndex] === value)) {
+      return fail(`no variant has the option value "${value}"`);
+    }
+  }
+  return { optionIndex, personalisedValue: labelValue, originalValue, variants };
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
@@ -145,5 +224,6 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
   }
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
   const cart = parseCart(input, warnings);
-  return { language, bottles, bottleId, cart, warnings };
+  const labelOrder = parseLabelOrder(input, warnings);
+  return { language, bottles, bottleId, cart, labelOrder, warnings };
 }

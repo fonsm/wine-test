@@ -14,6 +14,10 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
       variantId: undefined,
       cartAddUrl: undefined,
       cartUrl: undefined,
+      productJson: null,
+      labelOption: undefined,
+      labelValue: undefined,
+      originalValue: undefined,
       ...input,
     },
     preferred,
@@ -172,6 +176,66 @@ describe('parseEmbedConfig: the cart (order upload)', () => {
       const config = parse({ ...shop, ...change });
       expect(config.cart, JSON.stringify(change)).toBeNull();
       expect(config.warnings.join('\n'), JSON.stringify(change)).toContain('cart');
+    }
+  });
+});
+
+describe('parseEmbedConfig: the label variant (personalised label in the popup)', () => {
+  // What the shop's block writes: the product's options and variants, and the block settings.
+  const product = {
+    options: ['Size', 'Label'],
+    variants: [
+      { id: 101, options: ['0.75 l', 'Original label'] },
+      { id: 102, options: ['0.75 l', 'Personalised label'] },
+      { id: 201, options: ['1.5 l', 'Original label'] },
+      { id: 202, options: ['1.5 l', 'Personalised label'] },
+    ],
+  };
+  const shop = {
+    productJson: JSON.stringify(product),
+    labelOption: 'Label',
+    labelValue: 'Personalised label',
+    originalValue: 'Original label',
+  };
+
+  it("reads the option, its two values and the product's variants", () => {
+    const config = parse(shop);
+    expect(config.labelOrder).toEqual({
+      optionIndex: 1,
+      personalisedValue: 'Personalised label',
+      originalValue: 'Original label',
+      variants: [
+        { id: '101', options: ['0.75 l', 'Original label'] },
+        { id: '102', options: ['0.75 l', 'Personalised label'] },
+        { id: '201', options: ['1.5 l', 'Original label'] },
+        { id: '202', options: ['1.5 l', 'Personalised label'] },
+      ],
+    });
+    expect(config.warnings).toEqual([]);
+  });
+
+  it('has no label variant without the settings, as in the standalone app', () => {
+    const config = parse({});
+    expect(config.labelOrder).toBeNull();
+    expect(config.warnings).toEqual([]);
+  });
+
+  it('has none, with a warning, when the data or a setting does not fit the product', () => {
+    const wrong = [
+      { productJson: null },
+      { productJson: '{' },
+      { productJson: JSON.stringify({ options: ['Label'], variants: 'many' }) },
+      { productJson: JSON.stringify({ ...product, variants: [{ id: 'x', options: [] }] }) },
+      { labelOption: undefined },
+      { labelOption: 'Etikett' },
+      { labelValue: 'Custom label' },
+      { originalValue: '' },
+      { originalValue: 'Personalised label' },
+    ];
+    for (const change of wrong) {
+      const config = parse({ ...shop, ...change });
+      expect(config.labelOrder, JSON.stringify(change)).toBeNull();
+      expect(config.warnings.join('\n'), JSON.stringify(change)).toContain('label');
     }
   });
 });
