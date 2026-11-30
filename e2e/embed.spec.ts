@@ -519,6 +519,9 @@ test.describe('personalised label in a popup', () => {
     await page.keyboard.press('Escape');
     await expect(popup(page)).toBeHidden();
     await expect(radio(page, 'Original label')).toBeChecked();
+    // The theme switches its form a moment later (like loading the variant); then add.
+    await expect(price(page)).toHaveText('12,00 €');
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
 
     await themeAdd(page).click();
     await expect.poll(() => posts.length).toBe(1);
@@ -559,6 +562,21 @@ test.describe('personalised label in a popup', () => {
 
     await expect(page.getByText(de('export:label.saved'))).toBeVisible();
     await expect(editButton(page)).toBeVisible();
+
+    // A small preview of the saved label on the product's bottle, next to "Edit label".
+    const small = page.getByTestId('bottle-preview-small');
+    await expect(small).toHaveAttribute('data-bottle', 'shop-schlegel');
+    await expect(small).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
+    const smallBox = await small.boundingBox();
+    const editBox = await editButton(page).boundingBox();
+    expect(smallBox?.width ?? 0).toBeLessThanOrEqual(180);
+    expect(smallBox?.width ?? 0).toBeGreaterThan(60);
+    expect(Math.abs((smallBox?.y ?? 0) - (editBox?.y ?? 999))).toBeLessThan(smallBox?.height ?? 0);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .include('#wine-label-designer')
+      .analyze();
+    expect(violations.map((violation) => violation.id)).toEqual([]);
     await expect(designButton(page)).toHaveCount(0);
     await expect(radio(page, 'Personalised label')).toBeChecked();
     await expect(price(page)).toHaveText('17,00 €');

@@ -7,6 +7,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { App } from '../App';
 import type { Language } from '../i18n';
+import type { Design } from '../model/schema';
+import { LazyBottlePreview } from '../preview/LazyBottlePreview';
 import { useT } from '../i18n/I18nContext';
 import './label.css';
 import { ROOT_CLASS } from './shadowCss';
@@ -27,6 +29,8 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   const [refused, setRefused] = useState(false);
   // The designer is created on the first opening, then kept (with the design) while closed.
   const [opened, setOpened] = useState(false);
+  // The saved label, for the small preview next to "Edit label".
+  const [saved, setSaved] = useState<Design | null>(null);
 
   function open() {
     setOpened(true);
@@ -59,7 +63,8 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
     themeForm.choose('personalised');
   }
 
-  function save(pdf: Uint8Array) {
+  function save(pdf: Uint8Array, design: Design) {
+    setSaved(design);
     themeForm.setPdf(pdf);
     themeForm.choose('personalised');
     dialog.current?.close();
@@ -73,14 +78,17 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   return (
     <div className="label-option">
       {labelReady ? (
-        <>
-          <p className="label-option-saved" role="status">
-            {t('export:label.saved')}
-          </p>
-          <button type="button" className="label-option-button" onClick={open}>
-            {t('export:label.edit')}
-          </button>
-        </>
+        <div className="label-option-ready">
+          {saved && <LazyBottlePreview design={saved} small />}
+          <div className="label-option-actions">
+            <p className="label-option-saved" role="status">
+              {t('export:label.saved')}
+            </p>
+            <button type="button" className="label-option-button" onClick={open}>
+              {t('export:label.edit')}
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           <p id={noticeId} className="label-option-notice">

@@ -27,6 +27,43 @@
   font-weight: 600;
 }
 
+/* After saving: the small bottle preview, with the text and "Edit label" beside it. */
+.label-option-ready {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.label-option-actions {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bottle-preview-small {
+  flex: 0 0 auto;
+  width: 120px;
+  gap: 0;
+}
+
+.bottle-preview-small h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bottle-preview-small .bottle-preview-flat {
+  height: 180px;
+}
+
+.bottle-preview-small .bottle-preview-message,
+.bottle-preview-small .editor-hint {
+  font-size: 0.75rem;
+}
+
 .label-option-button {
   justify-self: start;
 }

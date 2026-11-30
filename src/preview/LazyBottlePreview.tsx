@@ -7,24 +7,25 @@ import { PreviewSection } from './PreviewSection';
 
 const BottlePreview = lazy(() => import('./BottlePreview'));
 
-export function LazyBottlePreview({ design }: { design: Design }) {
+/** `small`: the small preview of the saved label on a shop's product page. */
+export function LazyBottlePreview({ design, small = false }: { design: Design; small?: boolean }) {
   const t = useT();
   return (
     <PreviewErrorBoundary
       fallback={
-        <PreviewSection mode="error">
+        <PreviewSection mode="error" small={small}>
           <p role="alert">{t('preview:loadFailed')}</p>
         </PreviewSection>
       }
     >
       <Suspense
         fallback={
-          <PreviewSection mode="loading">
+          <PreviewSection mode="loading" small={small}>
             <p className="editor-hint">{t('preview:loading')}</p>
           </PreviewSection>
         }
       >
-        <BottlePreview design={design} />
+        <BottlePreview design={design} small={small} />
       </Suspense>
     </PreviewErrorBoundary>
   );
