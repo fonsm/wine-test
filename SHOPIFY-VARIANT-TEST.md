@@ -45,4 +45,5 @@ Online Store → Themes → **⋯** → **Preview**, then Part 1, steps 1 to 4 (
 ## After the test
 
 - If the picker and the guard work: the popup is built that way.
+- **Decided by the project owner on 2026-11-30:** "Buy it now" gets past the guard in Horizon, so the shop turns off "Buy it now" (dynamic checkout buttons) on products with a personalised label, in the theme settings. The app does not hide it, because the future theme is still open. The app's setup notes must say so.
 - If "Buy it now" gets past the guard: the options (for example hiding "Buy it now" on label products, or a check in the Flow workflow) go to the owner first.
