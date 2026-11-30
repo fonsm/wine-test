@@ -33,14 +33,14 @@ Online Store → Themes → **⋯** → **Preview**, then Part 1, steps 1 to 4 (
 
 ## Results
 
-| #   | Question                                               | Horizon                                                               | Atelier | Dwell |
-| --- | ------------------------------------------------------ | --------------------------------------------------------------------- | ------- | ----- |
-| 1   | Picker found (radio buttons / lists)                   | Yes (2026-11-30)                                                      |         |       |
-| 2   | Every form holds the expected variant                  | Yes ("works", owner)                                                  |         |       |
-| 3   | Page shows the higher price and **Personalised label** | Yes                                                                   |         |       |
-| 4   | Guard: "Add to cart" refused, cart empty               | Yes, cart stays empty                                                 |         |       |
-| 5   | Guard: what the page shows (message, nothing)          | Browser tooltip "Please select file"                                  |         |       |
-| 6   | Guard: "Buy it now" refused, or checkout opens         | No: checkout opens with the Personalised label variant, without a PDF |         |       |
+| #   | Question                                               | Horizon                                                               | Atelier                                 | Dwell                                   |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------- | --------------------------------------- |
+| 1   | Picker found (radio buttons / lists)                   | Yes (2026-11-30)                                                      | Yes (2026-11-30)                        | Yes (2026-11-30)                        |
+| 2   | Every form holds the expected variant                  | Yes ("works", owner)                                                  | Yes                                     | Yes                                     |
+| 3   | Page shows the higher price and **Personalised label** | Yes                                                                   | Yes                                     | Yes                                     |
+| 4   | Guard: "Add to cart" refused, cart empty               | Yes, cart stays empty                                                 | Yes                                     | Yes                                     |
+| 5   | Guard: what the page shows (message, nothing)          | Browser tooltip "Please select file"                                  | Not written down                        | Not written down                        |
+| 6   | Guard: "Buy it now" refused, or checkout opens         | No: checkout opens with the Personalised label variant, without a PDF | Not tested ("Buy it now" is turned off) | Not tested ("Buy it now" is turned off) |
 
 ## After the test
 
