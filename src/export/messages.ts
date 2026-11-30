@@ -27,6 +27,20 @@ export interface ExportMessages {
     viewCart: string;
     failed: string;
   };
+  /** The personalised label in a shop page (src/embed/LabelOption.tsx, SaveLabelPanel.tsx). */
+  label: {
+    checkbox: string;
+    notice: string;
+    edit: string;
+    required: string;
+    dialogTitle: string;
+    close: string;
+    saveTitle: string;
+    saveNotice: string;
+    save: string;
+    saving: string;
+    failed: string;
+  };
   calibration: {
     title: string;
     line1: string;
@@ -67,6 +81,20 @@ const en: ExportMessages = {
     done: 'The label is in the cart.',
     viewCart: 'View cart',
     failed: 'The label could not be added to the cart. Please try again.',
+  },
+  label: {
+    checkbox: 'Add personalised label',
+    notice: 'Your label, including any photos, is sent to the shop with your order.',
+    edit: 'Edit label',
+    required: 'Please design your personalised label first.',
+    dialogTitle: 'Design your label',
+    close: 'Close',
+    saveTitle: 'Save label',
+    saveNotice:
+      'When you save, the label’s print PDF, including any photos, is attached to this product. It is sent to the shop and stored there when you add the product to the cart, so the shop can print your order.',
+    save: 'Save label',
+    saving: 'Saving the label …',
+    failed: 'The label could not be saved. Please try again.',
   },
   calibration: {
     title: 'Calibration page',
@@ -111,6 +139,20 @@ const de: ExportMessages = {
     viewCart: 'Zum Warenkorb',
     failed:
       'Das Etikett konnte nicht in den Warenkorb gelegt werden. Bitte versuchen Sie es erneut.',
+  },
+  label: {
+    checkbox: 'Personalisiertes Etikett hinzufügen',
+    notice: 'Ihr Etikett wird mit allen Fotos zusammen mit Ihrer Bestellung an den Shop gesendet.',
+    edit: 'Etikett bearbeiten',
+    required: 'Bitte gestalten Sie zuerst Ihr personalisiertes Etikett.',
+    dialogTitle: 'Etikett gestalten',
+    close: 'Schließen',
+    saveTitle: 'Etikett speichern',
+    saveNotice:
+      'Beim Speichern wird das Druck-PDF des Etiketts mit allen Fotos an dieses Produkt angehängt. Wenn Sie das Produkt in den Warenkorb legen, wird es an den Shop gesendet und dort gespeichert, damit der Shop Ihre Bestellung drucken kann.',
+    save: 'Etikett speichern',
+    saving: 'Das Etikett wird gespeichert …',
+    failed: 'Das Etikett konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
   },
   calibration: {
     title: 'Kalibrierseite',

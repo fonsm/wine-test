@@ -3,6 +3,7 @@ import { DEFAULT_FONT_FAMILY } from '../fonts/fonts';
 import { useT } from '../i18n/I18nContext';
 import { AddToCartPanel } from '../embed/AddToCartPanel';
 import type { CartConfig } from '../embed/config';
+import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
 import { ExportPanel } from '../export/ExportPanel';
 import { DesignFileControls } from '../model/DesignFileControls';
 import { templateDesign } from '../templates/catalog';
@@ -45,9 +46,11 @@ interface EditorProps {
   preview?: ReactNode;
   /** The shop's cart: offers "Add to cart" (embedded only). */
   cart?: CartConfig | null;
+  /** "Save label" for the personalised label in a shop's popup (embedded only). */
+  labelSave?: LabelSave | null;
 }
 
-export function Editor({ state, dispatch, preview, cart = null }: EditorProps) {
+export function Editor({ state, dispatch, preview, cart = null, labelSave = null }: EditorProps) {
   const t = useT();
   const design = state.history.present;
   const selected = selectedElement(state);
@@ -201,6 +204,7 @@ export function Editor({ state, dispatch, preview, cart = null }: EditorProps) {
             dispatch({ type: 'select', id });
           }}
         />
+        {labelSave && <SaveLabelPanel design={design} save={labelSave} />}
         {cart && <AddToCartPanel design={design} cart={cart} />}
         <ExportPanel design={design} />
         <DesignFileControls

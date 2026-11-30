@@ -27,7 +27,10 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
-async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> {
+async function openShop(
+  page: Page,
+  shopPage = 'e2e/shop/product.html',
+): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
     const request = route.request();
@@ -43,7 +46,7 @@ async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> 
       });
     }
     return new URL(request.url()).pathname === PRODUCT_PATH
-      ? route.fulfill({ path: 'e2e/shop/product.html', contentType: 'text/html' })
+      ? route.fulfill({ path: shopPage, contentType: 'text/html' })
       : route.fulfill({ status: 404 });
   });
   await page.route(`${CDN}/**`, (route) => {
@@ -508,5 +511,186 @@ test.describe('when the shop refuses', () => {
     await makeLabel(page);
     await page.getByRole('button', { name: de('export:cart.add') }).click();
     await expect(page.getByRole('alert')).toHaveText(de('export:cart.failed'));
+  });
+});
+
+// The personalised label (AGENTS.md, "Order upload"): a checkbox below the theme's "Add to
+// cart" opens the designer in a popup; "Save label" attaches the PDF to the theme's product
+// forms and selects the personalised variant. The theme's own button sends it.
+test.describe('personalised label in a popup', () => {
+  const LABEL_PAGE = 'e2e/shop/label-product.html';
+  const checkbox = (page: Page) =>
+    page.getByRole('checkbox', { name: de('export:label.checkbox') });
+  const popup = (page: Page) => page.getByRole('dialog', { name: de('export:label.dialogTitle') });
+  const themeAdd = (page: Page) => page.locator('#product-form-main button');
+  const price = (page: Page) => page.locator('[data-theme-price]');
+  const radio = (page: Page, value: string) =>
+    page.locator(`[data-theme-picker] input[value="${value}"]`);
+
+  /** The theme's cart requests: the names of the form's parts, and the whole body. */
+  function cartPosts(page: Page) {
+    const posts: { names: string[]; body: string }[] = [];
+    page.on('request', (request) => {
+      if (request.url() !== CART_ADD || request.method() !== 'POST') return;
+      const body = request.postData() ?? '';
+      posts.push({ names: [...body.matchAll(/; name="([^"]+)"/g)].map((m) => m[1] ?? ''), body });
+    });
+    return posts;
+  }
+
+  async function saveLabel(page: Page) {
+    await checkbox(page).click();
+    await expect(popup(page)).toBeVisible();
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+  }
+
+  test('shows the checkbox with its notice; the original label is ordered without a PDF', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page, LABEL_PAGE);
+    await expect(checkbox(page)).not.toBeChecked();
+    await expect(checkbox(page)).toHaveAccessibleDescription(de('export:label.notice'));
+    expect(de('export:label.notice')).toMatch(/Fotos/);
+    await expect(popup(page)).toBeHidden();
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+    expect(posts[0]?.body).toMatch(/name="id"\r\n\r\n101\r\n/);
+  });
+
+  test('refuses "Add to cart" for the personalised variant without a label, and says why', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page, LABEL_PAGE);
+    await expect(checkbox(page)).toBeVisible();
+    await radio(page, 'Personalised label').check();
+    await expect(price(page)).toHaveText('17,00 €');
+
+    await themeAdd(page).click();
+    await expect(page.getByRole('alert')).toHaveText(de('export:label.required'));
+    const message = await page
+      .locator('#product-form-main input[type="file"]')
+      .evaluate((field: HTMLInputElement) => field.validationMessage);
+    expect(message).toBe(de('export:label.required'));
+    await page.waitForTimeout(300);
+    expect(posts).toEqual([]);
+    await expect(checkbox(page)).not.toBeChecked();
+  });
+
+  test('Save label attaches the PDF, the theme sends it; the app itself sends nothing', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    const { requests: recordedRequests } = await openShop(page, LABEL_PAGE);
+    await saveLabel(page);
+
+    await expect(checkbox(page)).toBeChecked();
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(price(page)).toHaveText('17,00 €');
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[name="id"]`)).toHaveValue('102');
+      await expect(page.locator(`${form} input[name="properties[Label PDF]"]`)).toHaveCount(1);
+    }
+    // Another product's form on the page gets nothing.
+    await expect(page.locator('#quick-add-other input[type="file"]')).toHaveCount(0);
+    // Nothing has left the browser yet.
+    expect((await recordedRequests()).filter((request) => request.method !== 'GET')).toEqual([]);
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    const { names, body } = posts[0] ?? { names: [], body: '' };
+    expect(names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
+    expect(body).toMatch(/name="id"\r\n\r\n102\r\n/);
+    expect(body).toContain('filename="wine-label.pdf"');
+    expect(body).toContain('Content-Type: application/pdf');
+    expect(body).toContain('%PDF-');
+    expect(body).not.toContain(PHOTO_NAME);
+
+    // Every other request follows the usual rules.
+    const requests = await recordedRequests();
+    const others = requests.filter((request) => request.method !== 'POST');
+    expect(requests.length - others.length).toBe(1);
+    expect(
+      privacyProblems(others, { sources: SOURCES, userData: [USER_TEXT, PHOTO_NAME] }),
+    ).toEqual([]);
+
+    // "Edit label" opens the popup again, with the design kept.
+    await page.getByRole('button', { name: de('export:label.edit') }).click();
+    await expect(popup(page)).toBeVisible();
+    await expect(
+      popup(page)
+        .getByRole('list', { name: de('editor:layers') })
+        .getByRole('button', {
+          name: USER_TEXT,
+        }),
+    ).toBeVisible();
+  });
+
+  test('unticking, or picking the original label in the theme, sends no PDF', async ({ page }) => {
+    const posts = cartPosts(page);
+    await openShop(page, LABEL_PAGE);
+    await saveLabel(page);
+    await expect(checkbox(page)).toBeChecked();
+
+    await checkbox(page).click();
+    await expect(checkbox(page)).not.toBeChecked();
+    await expect(radio(page, 'Original label')).toBeChecked();
+    await expect(price(page)).toHaveText('12,00 €');
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+
+    // Saved again, then the shopper picks the original label in the theme's own picker.
+    await saveLabel(page);
+    await expect(checkbox(page)).toBeChecked();
+    await radio(page, 'Original label').check();
+    await expect(checkbox(page)).not.toBeChecked();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]?.names).toEqual(['id', 'quantity']);
+  });
+
+  test('the popup fills a phone screen and has no accessibility problems', async ({ page }) => {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size);
+      await openShop(page, LABEL_PAGE);
+      await checkbox(page).click();
+      await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
+        timeout: 20_000,
+      });
+      const box = await popup(page).boundingBox();
+      if (size.width === 320) {
+        expect(box?.width).toBeCloseTo(320, 0);
+        expect(box?.height).toBeCloseTo(640, 0);
+      } else {
+        expect(box?.width).toBe(1200);
+      }
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .include('#wine-label-designer')
+        .analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
+        ),
+        `${String(size.width)} px`,
+      ).toEqual([]);
+      // The popup's content scrolls inside it, never sideways.
+      expect(
+        await popup(page).evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    }
   });
 });

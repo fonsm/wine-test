@@ -8,11 +8,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '../App';
+import { createI18n } from '../i18n';
+import { I18nProvider } from '../i18n/I18nContext';
 import '../styles.css';
 import { setBottleCatalog } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
 import { registerFonts } from './fontFaces';
+import { LabelOption } from './LabelOption';
 import { ROOT_CLASS } from './shadowCss';
+import { ThemeForm } from './themeForm';
 
 export const HOST_SELECTOR = '[data-wine-label-designer]';
 /** The built stylesheet, next to this script (named in vite.embed.config.ts). */
@@ -46,22 +50,37 @@ function mount(host: HTMLElement): void {
   stylesheet.rel = 'stylesheet';
   stylesheet.href = new URL(STYLESHEET_FILE, import.meta.url).href;
   const container = document.createElement('div');
-  container.className = ROOT_CLASS;
+  container.className = config.labelOrder ? `${ROOT_CLASS} label-option-root` : ROOT_CLASS;
   container.lang = config.language;
   // German and English are written left to right, also on a right-to-left shop page.
   container.dir = 'ltr';
   shadow.append(stylesheet, container);
 
   // Render once the styles are there (or failed), so the shop never shows an unstyled app.
+  const { labelOrder } = config;
+  // One bridge to the theme's product forms for the page's lifetime.
+  const themeForm = labelOrder
+    ? new ThemeForm(document, labelOrder, createI18n(config.language).t('export:label.required'))
+    : null;
   const render = () => {
     createRoot(container).render(
       <StrictMode>
-        <App
-          embedded
-          language={config.language}
-          initialBottleId={config.bottleId ?? undefined}
-          cart={config.cart}
-        />
+        {themeForm ? (
+          <I18nProvider language={config.language}>
+            <LabelOption
+              themeForm={themeForm}
+              language={config.language}
+              initialBottleId={config.bottleId ?? undefined}
+            />
+          </I18nProvider>
+        ) : (
+          <App
+            embedded
+            language={config.language}
+            initialBottleId={config.bottleId ?? undefined}
+            cart={config.cart}
+          />
+        )}
       </StrictMode>,
     );
   };
