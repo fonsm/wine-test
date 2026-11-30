@@ -50,7 +50,6 @@ function setVariant(form: HTMLFormElement, variantId: string): void {
 export class ThemeForm {
   private pdf: File | null = null;
   private last: ThemeFormState = { personalised: false, saved: false };
-  private readonly attached = new WeakMap<HTMLInputElement, File | null>();
   private readonly listeners = new Set<(state: ThemeFormState) => void>();
   private readonly refusedListeners = new Set<() => void>();
   private readonly pickedListeners = new Set<(choice: LabelChoice) => void>();
@@ -63,17 +62,24 @@ export class ThemeForm {
     private readonly requiredMessage: string,
   ) {}
 
-  /** The theme's product forms of this product (a page can have several, and other products'). */
+  /**
+   * The theme's product forms of this product (a page can have several, and other products').
+   * Only forms that send to the shop's own cart, on the page's own origin: the PDF must never go
+   * anywhere else (AGENTS.md, "Order upload").
+   */
   forms(): HTMLFormElement[] {
     const ids = new Set(this.config.variants.map((variant) => variant.id));
+    const origin = new URL(this.doc.baseURI).origin;
     return [...this.doc.querySelectorAll('form')].filter((form) => {
-      let path: string;
+      let target: URL;
       try {
-        path = new URL(form.action, this.doc.baseURI).pathname;
+        target = new URL(form.action, this.doc.baseURI);
       } catch {
         return false;
       }
-      return CART_ADD_PATH.test(path) && ids.has(variantOf(form));
+      return (
+        target.origin === origin && CART_ADD_PATH.test(target.pathname) && ids.has(variantOf(form))
+      );
     });
   }
 
@@ -99,6 +105,8 @@ export class ThemeForm {
     this.doc.addEventListener('click', sync, true);
     this.doc.addEventListener('submit', sync, true);
     this.doc.addEventListener('change', changed, true);
+    // A form reset empties the file field; it happens after this event, so sync a moment later.
+    this.doc.addEventListener('reset', later, true);
     const observer = new MutationObserver(later);
     observer.observe(this.doc.body, { childList: true, subtree: true });
     this.sync();
@@ -106,6 +114,7 @@ export class ThemeForm {
       this.doc.removeEventListener('click', sync, true);
       this.doc.removeEventListener('submit', sync, true);
       this.doc.removeEventListener('change', changed, true);
+      this.doc.removeEventListener('reset', later, true);
       observer.disconnect();
       this.timers.forEach(clearTimeout);
     };
@@ -202,11 +211,12 @@ export class ThemeForm {
       if (isPersonalised(this.config, variantOf(form))) {
         field.disabled = false;
         field.required = true;
-        if (this.attached.get(field) !== this.pdf) {
+        // Checks the field itself: a theme's form reset can empty it at any time.
+        const current = field.files?.[0] ?? null;
+        if (current !== this.pdf) {
           const transfer = new DataTransfer();
           if (this.pdf) transfer.items.add(this.pdf);
           field.files = transfer.files;
-          this.attached.set(field, this.pdf);
         }
         field.setCustomValidity(this.pdf ? '' : this.requiredMessage);
       } else {
@@ -247,7 +257,6 @@ export class ThemeForm {
     field.addEventListener('invalid', () => {
       for (const listener of this.refusedListeners) listener();
     });
-    this.attached.set(field, null);
     form.append(field);
     return field;
   }

@@ -121,6 +121,10 @@
         <button type="submit" name="add">Kaufen</button>
       </form>
     </aside>
+    <!-- A form of this product that sends to another site: it must never get the PDF. -->
+    <form id="foreign-form" action="https://other-site.example/cart/add" method="post">
+      <input type="hidden" name="id" value="102" />
+    </form>
     <section data-theme-recommendations>
       <form id="quick-add-other" action="/cart/add" method="post" data-theme-form>
         <input type="hidden" name="id" value="999" />

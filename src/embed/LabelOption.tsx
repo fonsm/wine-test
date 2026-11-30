@@ -31,10 +31,16 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   const [opened, setOpened] = useState(false);
   // The saved label, for the small preview next to "Edit label".
   const [saved, setSaved] = useState<Design | null>(null);
+  // Counts the popup's openings and closings. A save that finishes after the popup was closed
+  // (the PDF takes a moment) belongs to an earlier opening and is dropped: closing cancels it.
+  const currentOpening = useRef(0);
 
   function open() {
     setOpened(true);
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    if (dialog.current && !dialog.current.open) {
+      currentOpening.current += 1;
+      dialog.current.showModal();
+    }
   }
 
   useEffect(() => {
@@ -63,6 +69,15 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
     themeForm.choose('personalised');
   }
 
+  /** Called when "Save label" is clicked: the save counts only for this opening of the popup. */
+  function startSave() {
+    const forOpening = currentOpening.current;
+    return (pdf: Uint8Array, design: Design) => {
+      if (forOpening !== currentOpening.current || !dialog.current?.open) return;
+      save(pdf, design);
+    };
+  }
+
   function save(pdf: Uint8Array, design: Design) {
     setSaved(design);
     themeForm.setPdf(pdf);
@@ -72,6 +87,8 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
 
   /** Closed without a saved label: back to the original label, so the price is right again. */
   function closed() {
+    // Any save still running belongs to this opening, which has now ended.
+    currentOpening.current += 1;
     if (!themeForm.state().saved) themeForm.choose('original');
   }
 
@@ -128,7 +145,7 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
                 embedded
                 language={language}
                 initialBottleId={initialBottleId}
-                labelSave={{ onSave: save }}
+                labelSave={{ start: startSave }}
               />
             </div>
           </div>

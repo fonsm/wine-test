@@ -16,8 +16,12 @@ export const ORDER_PDF_OPTIONS: ExportOptions = { layout: 'shop', bleed: true };
 const loadExport = () => import('../export/exportPdf');
 
 export interface LabelSave {
-  /** The PDF to attach, and the design it was made from (for the small preview). */
-  onSave: (pdf: Uint8Array, design: Design) => void;
+  /**
+   * Called when "Save label" is clicked. Returns what to call with the PDF and the design it was
+   * made from (for the small preview), once the PDF is ready; the page drops it if the popup was
+   * closed in the meantime.
+   */
+  start: () => (pdf: Uint8Array, design: Design) => void;
 }
 
 export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSave }) {
@@ -28,11 +32,12 @@ export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSa
 
   async function run() {
     setStatus('working');
+    const done = save.start();
     try {
       const { createLabelPdf } = await loadExport();
       const pdf = await createLabelPdf(design, ORDER_PDF_OPTIONS, t('export:labelTitle'));
       setStatus('idle');
-      save.onSave(pdf.bytes, design);
+      done(pdf.bytes, design);
     } catch {
       setStatus('error');
     }

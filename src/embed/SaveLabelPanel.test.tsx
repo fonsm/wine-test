@@ -6,7 +6,7 @@ import { I18nProvider } from '../i18n/I18nContext';
 import { createEmptyDesign } from '../model/schema';
 import { SaveLabelPanel } from './SaveLabelPanel';
 
-const SAVE = { onSave: () => undefined };
+const SAVE = { start: () => () => undefined };
 
 function render(language: Language = 'en') {
   return renderToStaticMarkup(

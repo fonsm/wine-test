@@ -584,8 +584,9 @@ test.describe('personalised label in a popup', () => {
       await expect(page.locator(`${form} input[name="id"]`)).toHaveValue('102');
       await expect(page.locator(`${form} input[name="properties[Label PDF]"]`)).toHaveCount(1);
     }
-    // Another product's form on the page gets nothing.
+    // Another product's form on the page gets nothing, nor a form that sends to another site.
     await expect(page.locator('#quick-add-other input[type="file"]')).toHaveCount(0);
+    await expect(page.locator('#foreign-form input[type="file"]')).toHaveCount(0);
     // Nothing has left the browser yet.
     expect((await recordedRequests()).filter((request) => request.method !== 'GET')).toEqual([]);
 
@@ -619,6 +620,56 @@ test.describe('personalised label in a popup', () => {
     await expect(popup(page)).toBeHidden();
     await expect(radio(page, 'Personalised label')).toBeChecked();
     await expect(editButton(page)).toBeVisible();
+  });
+
+  test('closing the popup while the PDF is still being made cancels the save', async ({ page }) => {
+    await openShop(page);
+    // The PDF code loads slowly, so the shopper can close the popup before it is ready.
+    await page.route(`${CDN}${ASSETS}wld-exportPdf-*.js`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    await openPopup(page);
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await popup(page)
+      .getByRole('button', { name: de('export:label.close') })
+      .click();
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+
+    // Well after the PDF would have been ready: still the original label, nothing attached.
+    await page.waitForTimeout(3000);
+    await expect(radio(page, 'Original label')).toBeChecked();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    await expect(designButton(page)).toBeVisible();
+    await expect(editButton(page)).toHaveCount(0);
+    expect(
+      await page
+        .locator('#product-form-main input[type="file"]')
+        .evaluate((field: HTMLInputElement) => field.files?.length ?? 0),
+    ).toBe(0);
+  });
+
+  test('a theme that resets its form after adding still sends the PDF the next time', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await saveLabel(page);
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+
+    // Some themes reset the form after "Add to cart"; that empties file fields.
+    await page.locator('#product-form-main').evaluate((form: HTMLFormElement) => {
+      form.reset();
+    });
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]?.names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
+    expect(posts[1]?.body).toContain('%PDF-');
   });
 
   test('the original label is sent without the PDF; back to personalised, the label is kept', async ({
