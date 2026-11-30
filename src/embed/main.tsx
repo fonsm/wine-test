@@ -1,13 +1,13 @@
 // Entry of the embedded build (vite.embed.config.ts), for a shop's product page such as
 // Shopify's. The page has an element with the attribute data-wine-label-designer (with the
-// shop language, the product's bottle, the label option and JSON scripts with the shop's
-// bottles and the product's variants, see config.ts), and loads wine-label-designer.js as a
-// module script.
+// shop language, the label option and JSON scripts with the product's bottle and variants, see
+// config.ts), and loads wine-label-designer.js as a module script.
 // The element shows "Design label" (or "Edit label"); the designer opens in a popup, also when
-// the shopper picks the personalised label in the theme's picker (LabelOption.tsx). The app lives in a shadow root on that element, so the shop theme's CSS
-// and the app's CSS stay apart. Its files (chunks, fonts, pictures) load next to this script,
-// from the shop's CDN. Outside its element, it only adds its PDF field to the theme's product
-// forms and selects the label in the theme's picker (themeForm.ts). It stores nothing.
+// the shopper picks the personalised label in the theme's picker (LabelOption.tsx). The app
+// lives in a shadow root on that element, so the shop theme's CSS and the app's CSS stay
+// apart. Its files (chunks, fonts, pictures) load next to this script, from the shop's CDN.
+// Outside its element, it only adds its PDF field to the theme's product forms and selects the
+// label in the theme's picker (themeForm.ts). It stores nothing.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createI18n } from '../i18n';
@@ -29,10 +29,7 @@ function mount(host: HTMLElement): void {
   const config = parseEmbedConfig(
     {
       language: host.dataset.language,
-      bottle: host.dataset.bottle,
-      bottlesJson:
-        host.querySelector('script[type="application/json"]:not([data-product])')?.textContent ??
-        null,
+      bottleJson: host.querySelector('script[data-bottle]')?.textContent ?? null,
       productJson: host.querySelector('script[data-product]')?.textContent ?? null,
       labelOption: host.dataset.labelOption,
       labelValue: host.dataset.labelValue,
@@ -48,7 +45,8 @@ function mount(host: HTMLElement): void {
     console.warn('Wine Label Designer: no personalised label on this page, so nothing is shown.');
     return;
   }
-  setBottleCatalog(config.bottles);
+  // The product's bottle only: the shop chooses it, the shopper does not.
+  setBottleCatalog(config.bottle ? [config.bottle] : null);
   registerFonts(document.fonts);
 
   const shadow = host.attachShadow({ mode: 'open' });
@@ -76,7 +74,7 @@ function mount(host: HTMLElement): void {
           <LabelOption
             themeForm={themeForm}
             language={config.language}
-            initialBottleId={config.bottleId ?? undefined}
+            initialBottleId={config.bottle?.id}
           />
         </I18nProvider>
       </StrictMode>,

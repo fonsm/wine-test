@@ -87,29 +87,22 @@ async function openPopup(page: Page) {
   await expect(popup(page)).toBeVisible();
 }
 
-test("runs in the shop page in the shop's language, with the shop's bottles", async ({ page }) => {
-  const warnings: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'warning') warnings.push(message.text());
-  });
+test("runs in the shop page in the shop's language, with the product's bottle", async ({
+  page,
+}) => {
   await openShop(page);
   await openPopup(page);
 
   await expect(page.getByRole('region', { name: de('app:title') })).toBeVisible();
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
-  await expect(bottles(page).getByRole('button')).toHaveText([
-    'Riesling-Flasche (Shop)',
-    'Spätburgunder-Flasche (Shop)',
-  ]);
-  await expect(bottles(page).getByRole('button', { pressed: true })).toHaveText(
-    'Riesling-Flasche (Shop)',
-  );
+  await expect(
+    page.getByRole('heading', { name: de('templates:titleTemplatesOnly') }),
+  ).toBeVisible();
+  // The bottle is the product's, chosen in the shop admin: the shopper gets no bottle choice.
   const preview = page.getByTestId('bottle-preview');
   await expect(preview).toHaveAttribute('data-bottle', 'shop-schlegel');
   await expect(preview).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
-
-  // The badly typed shop bottle is skipped and reported on the console, not shown.
-  expect(warnings.join('\n')).toContain('typo');
+  await expect(bottles(page)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: de('templates:templates') })).toBeVisible();
 
   // The page stays the shop's: its title, language, single <main> and <h1>; nothing stored.
   expect(await page.title()).toBe('Eigenes Etikett – Testshop');
@@ -139,7 +132,10 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
       };
     });
   const targets = (target: Page) => [
-    target.getByRole('heading', { name: de('templates:title') }),
+    // The gallery's heading: with the bottle choice standalone, without it in the shop.
+    target.getByRole('heading', {
+      name: new RegExp(`^(${de('templates:title')}|${de('templates:titleTemplatesOnly')})$`),
+    }),
     target.getByRole('button', { name: de('editor:addText') }),
     target.getByRole('combobox', { name: de('editor:labelSize.title') }),
   ];
@@ -151,7 +147,9 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
 
   await openShop(page);
   await openPopup(page);
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: de('templates:titleTemplatesOnly') }),
+  ).toBeVisible();
   expect(await Promise.all(targets(page).map(look))).toEqual(standalone);
 });
 
@@ -166,7 +164,7 @@ test('in the popup on a wide screen, and on a right-to-left page, the layout hol
   });
   await openPopup(page);
   const stage = page.getByTestId('label-canvas');
-  const panel = page.getByRole('heading', { name: de('templates:title') });
+  const panel = page.getByRole('heading', { name: de('templates:titleTemplatesOnly') });
   await expect(panel).toBeVisible();
 
   // The popup is wide: the panel is next to the label, inside the popup.
@@ -373,7 +371,7 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
     timeout: 20_000,
   });
 
-  // Template (loads its fonts from the CDN), own text, other bottle, photo, PDF.
+  // Template (loads its fonts from the CDN), own text, photo, PDF.
   await page
     .getByRole('group', { name: de('templates:templates') })
     .getByRole('button', { name: de('templates:templateNames.classic') })
@@ -381,8 +379,6 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
   const layers = page.getByRole('list', { name: de('editor:layers') });
   await layers.getByRole('button', { name: 'Spätburgunder' }).click();
   await page.getByLabel(de('editor:fields.text'), { exact: true }).fill(USER_TEXT);
-  await bottles(page).getByRole('button', { name: 'Spätburgunder-Flasche (Shop)' }).click();
-  await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-bottle', 'shop-burgund');
   await chooseFile(page, IMAGE_INPUT, PHOTO_NAME, 'image/jpeg', {
     canvas: { type: 'image/jpeg', width: 1200, height: 900 },
   });

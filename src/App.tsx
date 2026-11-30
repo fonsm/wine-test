@@ -17,7 +17,8 @@ interface AppProps {
   /**
    * Embedded in a shop page (src/embed): the page belongs to the shop, so the app has no
    * <main>, no page title and no language switch (it follows the shop's language), and it
-   * never changes the document or stores anything.
+   * never changes the document or stores anything. The bottle is the product's: no bottle
+   * choice.
    */
   embedded?: boolean;
   /** The bottle to start with (the product's bottle in a shop). */
@@ -50,6 +51,7 @@ export function App({
       state={editorState}
       dispatch={dispatch}
       labelSave={embedded ? labelSave : null}
+      fixedBottle={embedded}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
   );

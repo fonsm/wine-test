@@ -10,7 +10,8 @@ import { thumbnailUrl } from './thumbnails';
 interface GalleryPanelProps {
   design: Design;
   onApplyTemplate: (templateId: string) => void;
-  onPickBottle: (bottleId: string) => void;
+  /** Without it, no bottle choice: embedded in a shop, the product sets the bottle. */
+  onPickBottle?: (bottleId: string) => void;
 }
 
 export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryPanelProps) {
@@ -19,7 +20,7 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
   const hintId = useId();
   return (
     <section className="editor-section gallery" aria-labelledby={headingId}>
-      <h2 id={headingId}>{t('templates:title')}</h2>
+      <h2 id={headingId}>{t(onPickBottle ? 'templates:title' : 'templates:titleTemplatesOnly')}</h2>
       <div className="gallery-group" role="group" aria-label={t('templates:templates')}>
         {TEMPLATES.map((template) => (
           <button
@@ -40,22 +41,24 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
       <p id={hintId} className="editor-hint">
         {t('templates:replaceHint')}
       </p>
-      <div className="gallery-group" role="group" aria-label={t('templates:bottles')}>
-        {activeBottles().map((bottle) => (
-          <button
-            key={bottle.id}
-            type="button"
-            className="gallery-item"
-            aria-pressed={design.bottleId === bottle.id}
-            onClick={() => {
-              onPickBottle(bottle.id);
-            }}
-          >
-            <BottleSilhouette bottle={bottle} />
-            <span>{bottle.name ?? t(`templates:bottleNames.${bottle.id}`)}</span>
-          </button>
-        ))}
-      </div>
+      {onPickBottle && (
+        <div className="gallery-group" role="group" aria-label={t('templates:bottles')}>
+          {activeBottles().map((bottle) => (
+            <button
+              key={bottle.id}
+              type="button"
+              className="gallery-item"
+              aria-pressed={design.bottleId === bottle.id}
+              onClick={() => {
+                onPickBottle(bottle.id);
+              }}
+            >
+              <BottleSilhouette bottle={bottle} />
+              <span>{bottle.name ?? t(`templates:bottleNames.${bottle.id}`)}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

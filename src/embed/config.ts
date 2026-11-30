@@ -1,28 +1,25 @@
 // Settings the shop page gives the embedded app (Shopify integration, see README):
-//   <div data-wine-label-designer data-language="de" data-bottle="riesling">
-//     <script type="application/json">[ …bottles from the shop's metaobjects… ]</script>
+//   <div data-wine-label-designer data-language="de">
+//     <script type="application/json" data-bottle>{ …the product's bottle (metaobject)… }</script>
 //   </div>
 // For the personalised label (a variant of the product), also data-label-option="Label",
 // data-label-value="Personalised label", data-original-value="Original label" and
 //     <script type="application/json" data-product>{ "options": […], "variants": […] }</script>
-// Everything is read from the page itself; nothing is fetched. The bottle data is typed in the
-// shop admin, so every bottle is checked like a built-in one, and bad bottles are skipped.
+// Everything is read from the page itself; nothing is fetched. The bottle is chosen on the
+// product in the shop admin, so the app offers no bottle choice (decided by the project owner,
+// 2026-11-30). Its data is typed in the admin, so it is checked like a built-in bottle; without
+// a valid one, the app uses the standard bottle.
 import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
 import { bottleFromParams, bottleParamsSchema, type BottleShape } from '../templates/bottles';
-import { BOTTLES } from '../templates/catalog';
 
-/** More bottles than a shop plausibly offers; protects the gallery from runaway data. */
-export const MAX_SHOP_BOTTLES = 50;
 const MAX_NAME_LENGTH = 80;
 
 export interface EmbedInput {
   /** data-language: the shop's language, for example "de" or "de-DE". */
   language: string | undefined;
-  /** data-bottle: id (metaobject handle) of the product's bottle. */
-  bottle: string | undefined;
-  /** The text of the JSON script inside the element, or null if there is none. */
-  bottlesJson: string | null;
+  /** The text of the JSON script with the product's bottle, or null if there is none. */
+  bottleJson: string | null;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -53,10 +50,8 @@ export interface LabelOrderConfig {
 
 export interface EmbedConfig {
   language: Language;
-  /** The shop's bottles, or null to keep the built-in ones. */
-  bottles: BottleShape[] | null;
-  /** The bottle to start with, if the product names one that exists. */
-  bottleId: string | null;
+  /** The product's bottle, or null: then the standard bottle. */
+  bottle: BottleShape | null;
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -71,53 +66,28 @@ function describe(issues: readonly { path: PropertyKey[]; message: string }[]): 
     .join('; ');
 }
 
-/** The entry's id for messages: only if it is text, and shortened. */
-function idHint(entry: unknown): string {
-  if (typeof entry !== 'object' || entry === null || !('id' in entry)) return '';
-  return typeof entry.id === 'string' ? ` (${entry.id.slice(0, 64)})` : '';
-}
-
-function parseBottles(json: string | null, warnings: string[]): BottleShape[] | null {
-  if (json === null || json.trim() === '') return null;
+function parseBottle(json: string | null, warnings: string[]): BottleShape | null {
+  const fallback = (problem: string) => {
+    warnings.push(`The product's bottle: ${problem}; using the standard bottle.`);
+    return null;
+  };
+  if (json === null || json.trim() === '' || json.trim() === 'null') {
+    return fallback('the product has no bottle (metafield custom.bottle)');
+  }
   let data: unknown;
   try {
     data = JSON.parse(json);
   } catch {
-    warnings.push('Shop bottles: the data is not valid JSON; using the built-in bottles.');
-    return null;
+    return fallback('the data is not valid JSON');
   }
-  if (!Array.isArray(data)) {
-    warnings.push('Shop bottles: expected a list; using the built-in bottles.');
-    return null;
+  const named = shopEntrySchema.safeParse(data);
+  if (!named.success || Array.isArray(data)) {
+    return fallback(named.success ? 'expected one bottle' : describe(named.error.issues));
   }
-  if (data.length > MAX_SHOP_BOTTLES) {
-    warnings.push(`Shop bottles: only the first ${String(MAX_SHOP_BOTTLES)} are used.`);
-  }
-  const bottles: BottleShape[] = [];
-  data.slice(0, MAX_SHOP_BOTTLES).forEach((entry: unknown, index) => {
-    const label = `Shop bottle ${String(index + 1)}${idHint(entry)}`;
-    const named = shopEntrySchema.safeParse(entry);
-    if (!named.success) {
-      warnings.push(`${label} skipped: ${describe(named.error.issues)}`);
-      return;
-    }
-    const { name, ...params } = named.data;
-    const parsed = bottleParamsSchema.safeParse(params);
-    if (!parsed.success) {
-      warnings.push(`${label} skipped: ${describe(parsed.error.issues)}`);
-      return;
-    }
-    if (bottles.some((bottle) => bottle.id === parsed.data.id)) {
-      warnings.push(`${label} skipped: the id "${parsed.data.id}" appears twice`);
-      return;
-    }
-    bottles.push({ ...bottleFromParams(parsed.data), name: name.slice(0, MAX_NAME_LENGTH) });
-  });
-  if (bottles.length === 0) {
-    warnings.push('Shop bottles: no valid bottle; using the built-in bottles.');
-    return null;
-  }
-  return bottles;
+  const { name, ...params } = named.data;
+  const parsed = bottleParamsSchema.safeParse(params);
+  if (!parsed.success) return fallback(describe(parsed.error.issues));
+  return { ...bottleFromParams(parsed.data), name: name.slice(0, MAX_NAME_LENGTH) };
 }
 
 const VARIANT_ID = /^\d{1,20}$/;
@@ -172,14 +142,8 @@ function parseLabelOrder(input: EmbedInput, warnings: string[]): LabelOrderConfi
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
-  const bottles = parseBottles(input.bottlesJson, warnings);
-  const offered = bottles ?? BOTTLES;
-  let bottleId: string | null = null;
-  if (input.bottle) {
-    if (offered.some((bottle) => bottle.id === input.bottle)) bottleId = input.bottle;
-    else warnings.push(`The product's bottle "${input.bottle}" is not in the shop's bottles.`);
-  }
+  const bottle = parseBottle(input.bottleJson, warnings);
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
   const labelOrder = parseLabelOrder(input, warnings);
-  return { language, bottles, bottleId, labelOrder, warnings };
+  return { language, bottle, labelOrder, warnings };
 }

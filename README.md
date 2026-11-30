@@ -70,13 +70,12 @@ The shop's product page needs one element, directly below the theme's variant pi
 <div
   data-wine-label-designer
   data-language="de"
-  data-bottle="riesling"
   data-label-option="Label"
   data-label-value="Personalised label"
   data-original-value="Original label"
 >
-  <script type="application/json">
-    [{ "id": "riesling", "name": "Riesling-Flasche", "heightMm": 350, "bodyDiameterMm": 74, … }]
+  <script type="application/json" data-bottle>
+    { "id": "riesling", "name": "Riesling-Flasche", "heightMm": 350, "bodyDiameterMm": 74, … }
   </script>
   <script type="application/json" data-product>
     { "options": ["Label"], "variants": [{ "id": 101, "options": ["Original label"] }, …] }
@@ -86,24 +85,23 @@ The shop's product page needs one element, directly below the theme's variant pi
 ```
 
 - `data-language`: the shop's language (`de`, `de-DE`, `en`, …). Other languages fall back to the browser language, then English.
-- `data-bottle`: the id of the product's bottle, which the app starts with. Optional.
 - `data-label-option`, `data-label-value`, `data-original-value` and the `data-product` script: the product option for the label, its values with and without a personalised label, and the product's options and variants (see "Orders" below). Required: without them, or if they do not fit the product (no such option, or no variant with one of the values), the block shows nothing and logs a console warning.
-- The JSON script: the shop's bottles, for example from a `bottle` metaobject. Each bottle has the fields of a file in `src/templates/data/bottles/` plus a `name` in the shop's language. Each bottle is checked like a built-in one (for example, the neck must be narrower than the body, and the body wider than 8 mm because of the rounded base edge); bad bottles are skipped with a console warning, and without any valid bottle the built-in ones are used. At most 50. Optional.
+- The `data-bottle` script: **the product's bottle**, from the `bottle` metaobject the product's metafield `custom.bottle` points to. It has the fields of a file in `src/templates/data/bottles/` plus a `name` in the shop's language, and is checked like a built-in one (for example, the neck must be narrower than the body, and the body wider than 8 mm because of the rounded base edge). The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an invalid one, the app uses the standard bottle and logs a console warning.
 
-In a theme app extension, the block's Liquid writes this from the metaobjects. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
+In a theme app extension, the block's Liquid writes this from the product and its bottle metaobject. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
 
 ```liquid
 <div data-wine-label-designer
      data-language="{{ request.locale.iso_code }}"
-     data-bottle="{{ product.metafields.custom.bottle.value.system.handle }}"
      data-label-option="{{ block.settings.label_option }}"
      data-label-value="{{ block.settings.label_value }}"
      data-original-value="{{ block.settings.original_value }}">
-  <script type="application/json">
-    [{%- for b in shop.metaobjects.bottle.values -%}
+  {%- assign b = product.metafields.custom.bottle.value -%}
+  <script type="application/json" data-bottle>
+    {%- if b -%}
       {"id": {{ b.system.handle | json }}, "name": {{ b.name.value | json }},
-       "heightMm": {{ b.height_mm.value | json }}, …}{%- unless forloop.last -%},{%- endunless -%}
-    {%- endfor -%}]
+       "heightMm": {{ b.height_mm.value | json }}, …}
+    {%- else -%}null{%- endif -%}
   </script>
   <script type="application/json" data-product>
     {"options": {{ product.options | json }}, "variants": [{%- for v in product.variants -%}

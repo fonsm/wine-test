@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import bordeaux from '../templates/data/bottles/bordeaux-750.json';
-import { MAX_SHOP_BOTTLES, parseEmbedConfig } from './config';
+import { parseEmbedConfig } from './config';
 
 /** A bottle as the shop's Liquid template writes it: the app's bottle fields plus a name. */
 const shopBottle = (id: string, name = `Bottle ${id}`) => ({ ...bordeaux, id, name });
@@ -9,8 +9,7 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
   parseEmbedConfig(
     {
       language: undefined,
-      bottle: undefined,
-      bottlesJson: null,
+      bottleJson: null,
       productJson: null,
       labelOption: undefined,
       labelValue: undefined,
@@ -34,98 +33,45 @@ describe('parseEmbedConfig: language', () => {
   });
 });
 
-describe('parseEmbedConfig: bottles from the shop', () => {
-  it('keeps the built-in bottles when the page has none', () => {
-    expect(parse({}).bottles).toBeNull();
-    expect(parse({ bottlesJson: '  ' }).bottles).toBeNull();
-    expect(parse({}).warnings).toEqual([]);
-  });
-
-  it('builds the shop bottles in the given order, with their names', () => {
+describe("parseEmbedConfig: the product's bottle", () => {
+  it("reads the product's bottle, with its name", () => {
     const config = parse({
-      bottlesJson: JSON.stringify([shopBottle('riesling', 'Riesling-Flasche'), shopBottle('rose')]),
+      bottleJson: JSON.stringify(shopBottle('riesling', 'Riesling-Flasche')),
     });
-    expect(config.bottles?.map((bottle) => [bottle.id, bottle.name])).toEqual([
-      ['riesling', 'Riesling-Flasche'],
-      ['rose', 'Bottle rose'],
-    ]);
-    expect(config.bottles?.[0]?.profile.length).toBeGreaterThan(5);
+    expect(config.bottle?.id).toBe('riesling');
+    expect(config.bottle?.name).toBe('Riesling-Flasche');
+    expect(config.bottle?.profile.length).toBeGreaterThan(5);
     expect(config.warnings).toEqual([]);
   });
 
-  it('skips bottles that are invalid or duplicated, and says why', () => {
-    const config = parse({
-      bottlesJson: JSON.stringify([
-        shopBottle('good'),
-        { ...shopBottle('wide-neck'), neckDiameterMm: 90 },
-        { ...shopBottle('pencil'), bodyDiameterMm: 6, neckDiameterMm: 3 },
-        { ...shopBottle('no-name'), name: '  ' },
-        shopBottle('good', 'Second good'),
-        'not a bottle',
-      ]),
-    });
-    expect(config.bottles?.map((bottle) => bottle.id)).toEqual(['good']);
-    expect(config.warnings).toHaveLength(5);
-    expect(config.warnings.join('\n')).toContain('wide-neck');
-    expect(config.warnings.join('\n')).toContain('narrower than the body');
-    expect(config.warnings.join('\n')).toContain('no-name');
-    expect(config.warnings.join('\n')).toMatch(/pencil.*bodyDiameterMm/);
-    expect(config.warnings.join('\n')).toContain('"good" appears twice');
-  });
-
-  it('never fails on odd ids, and only quotes ids that are text', () => {
-    const odd = [null, 7, { nested: true }, ['a'], 'x'.repeat(500)].map((id) => ({
-      ...shopBottle('ok'),
-      id,
-    }));
-    let config: ReturnType<typeof parse> | undefined;
-    expect(() => {
-      config = parse({ bottlesJson: JSON.stringify([shopBottle('good'), ...odd]) });
-    }).not.toThrow();
-    expect(config?.bottles?.map((bottle) => bottle.id)).toEqual(['good']);
-    expect(config?.warnings).toHaveLength(odd.length);
-    const text = config?.warnings.join('\n') ?? '';
-    expect(text).not.toContain('[object Object]');
-    expect(text).not.toContain('x'.repeat(100));
-  });
-
-  it('keeps the built-in bottles when the data is broken or has no valid bottle', () => {
-    for (const bottlesJson of ['[{', '{"id":"x"}', '[]', JSON.stringify([{ id: 'x' }])]) {
-      const config = parse({ bottlesJson });
-      expect(config.bottles, bottlesJson).toBeNull();
-      expect(config.warnings.length, bottlesJson).toBeGreaterThan(0);
+  it('uses the standard bottle, with a warning, when the product has none', () => {
+    for (const bottleJson of [null, '', '  ', 'null']) {
+      const config = parse({ bottleJson });
+      expect(config.bottle, String(bottleJson)).toBeNull();
+      expect(config.warnings.join('\n'), String(bottleJson)).toContain('no bottle');
     }
   });
 
-  it(`takes at most ${String(MAX_SHOP_BOTTLES)} bottles`, () => {
-    const many = Array.from({ length: MAX_SHOP_BOTTLES + 3 }, (_, index) =>
-      shopBottle(`b${String(index)}`),
-    );
-    const config = parse({ bottlesJson: JSON.stringify(many) });
-    expect(config.bottles).toHaveLength(MAX_SHOP_BOTTLES);
-    expect(config.warnings.join('\n')).toContain(String(MAX_SHOP_BOTTLES));
+  it('uses the standard bottle, and says why, when the bottle is invalid', () => {
+    const wrong = [
+      '{',
+      '[]',
+      JSON.stringify([shopBottle('in-a-list')]),
+      JSON.stringify({ ...shopBottle('wide-neck'), neckDiameterMm: 90 }),
+      JSON.stringify({ ...shopBottle('pencil'), bodyDiameterMm: 6, neckDiameterMm: 3 }),
+      JSON.stringify({ ...shopBottle('no-name'), name: '  ' }),
+      JSON.stringify({ ...shopBottle('typo'), heightMm: 'tall' }),
+    ];
+    for (const bottleJson of wrong) {
+      const config = parse({ bottleJson });
+      expect(config.bottle, bottleJson).toBeNull();
+      expect(config.warnings.length, bottleJson).toBeGreaterThan(0);
+    }
   });
 
-  it('trims long names', () => {
-    const config = parse({ bottlesJson: JSON.stringify([shopBottle('b', 'x'.repeat(200))]) });
-    expect(config.bottles?.[0]?.name?.length).toBeLessThanOrEqual(80);
-  });
-});
-
-describe('parseEmbedConfig: the product bottle', () => {
-  const bottlesJson = JSON.stringify([shopBottle('riesling'), shopBottle('rose')]);
-
-  it('pre-selects the bottle the product names', () => {
-    expect(parse({ bottlesJson, bottle: 'rose' }).bottleId).toBe('rose');
-    expect(parse({ bottle: 'schlegel-750' }).bottleId).toBe('schlegel-750');
-  });
-
-  it('ignores an unknown bottle with a warning, and is empty without one', () => {
-    const config = parse({ bottlesJson, bottle: 'magnum' });
-    expect(config.bottleId).toBeNull();
-    expect(config.warnings.join('\n')).toContain('magnum');
-    expect(parse({ bottlesJson, bottle: '' }).bottleId).toBeNull();
-    expect(parse({ bottlesJson }).bottleId).toBeNull();
+  it('shortens a very long name', () => {
+    const config = parse({ bottleJson: JSON.stringify(shopBottle('b', 'x'.repeat(200))) });
+    expect(config.bottle?.name?.length).toBeLessThanOrEqual(80);
   });
 });
 
@@ -160,13 +106,13 @@ describe('parseEmbedConfig: the label variant (personalised label in the popup)'
         { id: '202', options: ['1.5 l', 'Personalised label'] },
       ],
     });
-    expect(config.warnings).toEqual([]);
+    expect(config.warnings.filter((warning) => warning.includes('label'))).toEqual([]);
   });
 
   it('has no label variant without the settings, as in the standalone app', () => {
     const config = parse({});
     expect(config.labelOrder).toBeNull();
-    expect(config.warnings).toEqual([]);
+    expect(config.warnings.filter((warning) => warning.includes('label'))).toEqual([]);
   });
 
   it('has none, with a warning, when the data or a setting does not fit the product', () => {

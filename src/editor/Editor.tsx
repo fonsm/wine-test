@@ -44,9 +44,17 @@ interface EditorProps {
   preview?: ReactNode;
   /** "Save label" for the personalised label in a shop's popup (embedded only). */
   labelSave?: LabelSave | null;
+  /** The bottle is set from outside (the shop's product): no bottle choice. */
+  fixedBottle?: boolean;
 }
 
-export function Editor({ state, dispatch, preview, labelSave = null }: EditorProps) {
+export function Editor({
+  state,
+  dispatch,
+  preview,
+  labelSave = null,
+  fixedBottle = false,
+}: EditorProps) {
   const t = useT();
   const design = state.history.present;
   const selected = selectedElement(state);
@@ -175,9 +183,13 @@ export function Editor({ state, dispatch, preview, labelSave = null }: EditorPro
           onApplyTemplate={(id) => {
             dispatch({ type: 'applyTemplate', design: templateDesign(id) });
           }}
-          onPickBottle={(bottleId) => {
-            dispatch({ type: 'setBottle', bottleId });
-          }}
+          onPickBottle={
+            fixedBottle
+              ? undefined
+              : (bottleId) => {
+                  dispatch({ type: 'setBottle', bottleId });
+                }
+          }
         />
         <LabelSizePanel
           size={design.labelSize}
