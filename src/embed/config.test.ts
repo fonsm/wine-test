@@ -11,9 +11,6 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
       language: undefined,
       bottle: undefined,
       bottlesJson: null,
-      variantId: undefined,
-      cartAddUrl: undefined,
-      cartUrl: undefined,
       productJson: null,
       labelOption: undefined,
       labelValue: undefined,
@@ -129,54 +126,6 @@ describe('parseEmbedConfig: the product bottle', () => {
     expect(config.warnings.join('\n')).toContain('magnum');
     expect(parse({ bottlesJson, bottle: '' }).bottleId).toBeNull();
     expect(parse({ bottlesJson }).bottleId).toBeNull();
-  });
-});
-
-describe('parseEmbedConfig: the cart (order upload)', () => {
-  // What Shopify's Liquid writes: the variant id and the shop's routes (with a locale prefix in
-  // translated shops).
-  const shop = { variantId: '45123456789012', cartAddUrl: '/cart/add', cartUrl: '/cart' };
-
-  it('reads the variant and the cart addresses of the shop', () => {
-    expect(parse(shop).cart).toEqual({
-      variantId: '45123456789012',
-      addUrl: '/cart/add.js',
-      cartUrl: '/cart',
-    });
-    expect(parse({ ...shop, cartAddUrl: '/en/cart/add', cartUrl: '/en/cart' }).cart).toEqual({
-      variantId: '45123456789012',
-      addUrl: '/en/cart/add.js',
-      cartUrl: '/en/cart',
-    });
-    expect(parse(shop).warnings).toEqual([]);
-  });
-
-  it('has no cart without the settings, as in the standalone app', () => {
-    const config = parse({});
-    expect(config.cart).toBeNull();
-    expect(config.warnings).toEqual([]);
-  });
-
-  it('has no cart when a setting is missing or wrong, so nothing goes to another address', () => {
-    const wrong = [
-      { variantId: '' },
-      { variantId: 'abc' },
-      { variantId: '12; drop' },
-      { cartAddUrl: undefined },
-      { cartAddUrl: 'https://evil.example/cart/add' },
-      { cartAddUrl: '//evil.example/cart/add' },
-      { cartAddUrl: '/cart/add?x=1' },
-      { cartAddUrl: '/apps/upload' },
-      { cartAddUrl: '/../cart/add' },
-      { cartUrl: 'javascript:alert(1)' },
-      { cartUrl: '//evil.example/cart' },
-      { cartUrl: undefined },
-    ];
-    for (const change of wrong) {
-      const config = parse({ ...shop, ...change });
-      expect(config.cart, JSON.stringify(change)).toBeNull();
-      expect(config.warnings.join('\n'), JSON.stringify(change)).toContain('cart');
-    }
   });
 });
 

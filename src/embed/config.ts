@@ -1,6 +1,5 @@
 // Settings the shop page gives the embedded app (Shopify integration, see README):
-//   <div data-wine-label-designer data-language="de" data-bottle="riesling"
-//        data-variant-id="45123456789012" data-cart-add-url="/cart/add" data-cart-url="/cart">
+//   <div data-wine-label-designer data-language="de" data-bottle="riesling">
 //     <script type="application/json">[ …bottles from the shop's metaobjects… ]</script>
 //   </div>
 // For the personalised label (a variant of the product), also data-label-option="Label",
@@ -24,12 +23,6 @@ export interface EmbedInput {
   bottle: string | undefined;
   /** The text of the JSON script inside the element, or null if there is none. */
   bottlesJson: string | null;
-  /** data-variant-id: the product variant a label is ordered with. */
-  variantId: string | undefined;
-  /** data-cart-add-url: the shop's route for adding to the cart, for example "/en/cart/add". */
-  cartAddUrl: string | undefined;
-  /** data-cart-url: the shop's cart page, for example "/cart". */
-  cartUrl: string | undefined;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -58,23 +51,12 @@ export interface LabelOrderConfig {
   variants: ProductVariant[];
 }
 
-/** Where and with what the label is added to the shop's cart (AGENTS.md, "Order upload"). */
-export interface CartConfig {
-  variantId: string;
-  /** The shop's own AJAX cart endpoint, a path on the shop's domain ("/cart/add.js"). */
-  addUrl: string;
-  /** The shop's cart page, a path on the shop's domain. */
-  cartUrl: string;
-}
-
 export interface EmbedConfig {
   language: Language;
   /** The shop's bottles, or null to keep the built-in ones. */
   bottles: BottleShape[] | null;
   /** The bottle to start with, if the product names one that exists. */
   bottleId: string | null;
-  /** The cart, or null: then the app offers no "Add to cart" (as in the standalone app). */
-  cart: CartConfig | null;
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -139,31 +121,6 @@ function parseBottles(json: string | null, warnings: string[]): BottleShape[] | 
 }
 
 const VARIANT_ID = /^\d{1,20}$/;
-/** A path on the shop's own domain, with an optional locale prefix such as "/de-at". */
-const CART_ADD_ROUTE = /^(\/[a-z]{2}(-[a-z]{2})?)?\/cart\/add$/i;
-const CART_ROUTE = /^(\/[a-z]{2}(-[a-z]{2})?)?\/cart$/i;
-
-/**
- * The PDF may only go to the shop's own cart endpoint, so every value must have the exact
- * form Shopify writes. Anything else turns the cart off rather than send it elsewhere.
- */
-function parseCart(input: EmbedInput, warnings: string[]): CartConfig | null {
-  const { variantId, cartAddUrl, cartUrl } = input;
-  if (variantId === undefined && cartAddUrl === undefined && cartUrl === undefined) return null;
-  const problems = [
-    !variantId || !VARIANT_ID.test(variantId) ? 'data-variant-id' : null,
-    !cartAddUrl || !CART_ADD_ROUTE.test(cartAddUrl) ? 'data-cart-add-url' : null,
-    !cartUrl || !CART_ROUTE.test(cartUrl) ? 'data-cart-url' : null,
-  ].filter((problem) => problem !== null);
-  if (problems.length > 0 || !variantId || !cartAddUrl || !cartUrl) {
-    warnings.push(
-      `No "Add to cart": the cart settings are missing or wrong (${problems.join(', ')}).`,
-    );
-    return null;
-  }
-  return { variantId, addUrl: `${cartAddUrl}.js`, cartUrl };
-}
-
 /** Shopify allows at most 3 options and 2048 variants per product. */
 const productSchema = z.object({
   options: z.array(z.string()).min(1).max(3),
@@ -223,7 +180,6 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
     else warnings.push(`The product's bottle "${input.bottle}" is not in the shop's bottles.`);
   }
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
-  const cart = parseCart(input, warnings);
   const labelOrder = parseLabelOrder(input, warnings);
-  return { language, bottles, bottleId, cart, labelOrder, warnings };
+  return { language, bottles, bottleId, labelOrder, warnings };
 }

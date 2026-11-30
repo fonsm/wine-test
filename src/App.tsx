@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { LanguageSwitch } from './app/LanguageSwitch';
 import { Editor } from './editor/Editor';
-import type { CartConfig } from './embed/config';
 import type { LabelSave } from './embed/SaveLabelPanel';
 import { useEditorState } from './editor/useEditorState';
 import { DEFAULT_LANGUAGE, type Language } from './i18n';
@@ -23,8 +22,6 @@ interface AppProps {
   embedded?: boolean;
   /** The bottle to start with (the product's bottle in a shop). */
   initialBottleId?: string;
-  /** The shop's cart, for "Add to cart" (embedded only; AGENTS.md, "Order upload"). */
-  cart?: CartConfig | null;
   /** "Save label" in the shop's popup (embedded only; AGENTS.md, "Order upload"). */
   labelSave?: LabelSave | null;
 }
@@ -33,7 +30,6 @@ export function App({
   language: initial = DEFAULT_LANGUAGE,
   embedded = false,
   initialBottleId,
-  cart = null,
   labelSave = null,
 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
@@ -53,7 +49,6 @@ export function App({
     <Editor
       state={editorState}
       dispatch={dispatch}
-      cart={embedded ? cart : null}
       labelSave={embedded ? labelSave : null}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
