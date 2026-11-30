@@ -33,14 +33,14 @@ Online Store → Themes → **⋯** → **Preview**, then Part 1, steps 1 to 4 (
 
 ## Results
 
-| #   | Question                                               | Horizon | Atelier | Dwell |
-| --- | ------------------------------------------------------ | ------- | ------- | ----- |
-| 1   | Picker found (radio buttons / lists)                   |         |         |       |
-| 2   | Every form holds the expected variant                  |         |         |       |
-| 3   | Page shows the higher price and **Personalised label** |         |         |       |
-| 4   | Guard: "Add to cart" refused, cart empty               |         |         |       |
-| 5   | Guard: what the page shows (message, nothing)          |         |         |       |
-| 6   | Guard: "Buy it now" refused, or checkout opens         |         |         |       |
+| #   | Question                                               | Horizon                                                               | Atelier | Dwell |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------- | ------- | ----- |
+| 1   | Picker found (radio buttons / lists)                   | Yes (2026-11-30)                                                      |         |       |
+| 2   | Every form holds the expected variant                  | Yes ("works", owner)                                                  |         |       |
+| 3   | Page shows the higher price and **Personalised label** | Yes                                                                   |         |       |
+| 4   | Guard: "Add to cart" refused, cart empty               | Yes, cart stays empty                                                 |         |       |
+| 5   | Guard: what the page shows (message, nothing)          | Browser tooltip "Please select file"                                  |         |       |
+| 6   | Guard: "Buy it now" refused, or checkout opens         | No: checkout opens with the Personalised label variant, without a PDF |         |       |
 
 ## After the test
 
