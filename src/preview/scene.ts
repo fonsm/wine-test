@@ -3,6 +3,7 @@
 // also runs in unit tests. Units are millimetres.
 import {
   BufferGeometry,
+  Color,
   CanvasTexture,
   CylinderGeometry,
   DirectionalLight,
@@ -27,8 +28,41 @@ export type LabelImage = HTMLCanvasElement;
 const RADIAL_SEGMENTS = 96;
 /** How far the capsule (foil) stands out from the glass. */
 const CAPSULE_THICKNESS_MM = 0.4;
+/**
+ * Light shining through the glass (and the wine) from behind, as in a studio photo: a glow in
+ * the glass's own colour, strongest where the glass faces the viewer and fading to the edges,
+ * where the light crosses more glass.
+ */
+const GLASS_GLOW = 1.6;
+/** The glow is paler than the glass: light through thin glass and a white wine. */
+const GLOW_PALE = new Color('#a8a68c');
+const GLOW_PALENESS = 0.3;
+/** How fast the glow fades towards the edges (higher: a narrower bright middle). */
+const GLASS_GLOW_FALLOFF = 3;
+
+function glassMaterial(color: string): MeshPhysicalMaterial {
+  const material = new MeshPhysicalMaterial({
+    color,
+    emissive: new Color(color).lerp(GLOW_PALE, GLOW_PALENESS),
+    emissiveIntensity: GLASS_GLOW,
+    roughness: 0.05,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float throughGlass = pow(abs(dot(normalize(normal), normalize(vViewPosition))), ${GLASS_GLOW_FALLOFF.toFixed(3)});
+      totalEmissiveRadiance *= throughGlass;`,
+    );
+  };
+  return material;
+}
+
 /** How much of the room reflection the paper label shows (glass and capsule show all). */
-const LABEL_REFLECTION = 0.15;
+const LABEL_REFLECTION = 0.5;
 
 type BottleMesh = Mesh<BufferGeometry, MeshStandardMaterial>;
 
@@ -64,16 +98,7 @@ export interface SceneOptions {
 export function createBottleScene(bottle: BottleShape, options: SceneOptions = {}): BottleScene {
   const scene = new Scene();
 
-  const glass = new Mesh(
-    lathe(bottle.profile),
-    new MeshPhysicalMaterial({
-      color: bottle.glassColor,
-      roughness: 0.08,
-      metalness: 0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-    }),
-  );
+  const glass = new Mesh(lathe(bottle.profile), glassMaterial(bottle.glassColor));
 
   const capsuleProfile = [
     { r: radiusAt(bottle, bottle.capsuleBottomMm), y: bottle.capsuleBottomMm },
@@ -83,7 +108,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   if (lastCapsulePoint) lastCapsulePoint.y += CAPSULE_THICKNESS_MM;
   const capsule = new Mesh(
     lathe(capsuleProfile),
-    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.35, metalness: 0.6 }),
+    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.5, metalness: 0.15 }),
   );
 
   // Less room reflection than the glass, so the paper shows light and shade across the curve.
@@ -95,7 +120,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   const label = new Mesh(new BufferGeometry(), labelMaterial);
   label.visible = false;
 
-  const sky = new HemisphereLight('#ffffff', '#6b5f55', 0.85);
+  const sky = new HemisphereLight('#ffffff', '#6b5f55', 1.4);
   const sun = new DirectionalLight('#ffffff', 1.7);
   // From the front left, so the label darkens towards the right side like on a real bottle.
   sun.position.set(-600, 450, 350);

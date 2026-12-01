@@ -809,6 +809,27 @@ test.describe('personalised label in a popup', () => {
     expect(covered).toEqual([]);
   });
 
+  test('the "Save label" section scrolls with the rest: with its notice, it would cover a large part of the screen', async ({
+    page,
+  }) => {
+    for (const size of [
+      { width: 320, height: 640 },
+      { width: 1280, height: 900 },
+    ]) {
+      await page.setViewportSize(size);
+      await openShop(page);
+      await designButton(page).click();
+      const section = popup(page).locator('.save-label-panel');
+      await expect(section).toBeVisible({ timeout: 20_000 });
+      // The notice stays next to the button: the shopper reads it before saving.
+      await expect(section.getByText(de('export:label.saveNotice'))).toBeVisible();
+      expect(
+        await section.evaluate((element) => getComputedStyle(element).position),
+        `${String(size.width)} px`,
+      ).not.toBe('sticky');
+    }
+  });
+
   test('a theme form with novalidate is still refused without a label', async ({ page }) => {
     const posts = cartPosts(page);
     await openShop(page);
