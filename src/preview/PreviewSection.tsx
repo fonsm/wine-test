@@ -10,6 +10,7 @@ export function PreviewSection({
   bottleId,
   fallback,
   sectionRef,
+  small = false,
   children,
 }: {
   mode: PreviewMode;
@@ -18,6 +19,8 @@ export function PreviewSection({
   /** Why the flat preview is shown, for diagnosis (data-fallback). */
   fallback?: string | null;
   sectionRef?: Ref<HTMLElement>;
+  /** The small preview next to "Edit label" on a shop's product page. */
+  small?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
@@ -25,14 +28,14 @@ export function PreviewSection({
   return (
     <section
       ref={sectionRef}
-      className="editor-section bottle-preview"
+      className={small ? 'bottle-preview bottle-preview-small' : 'editor-section bottle-preview'}
       aria-labelledby={headingId}
-      data-testid="bottle-preview"
+      data-testid={small ? 'bottle-preview-small' : 'bottle-preview'}
       data-mode={mode}
       data-bottle={bottleId}
       data-fallback={fallback ?? undefined}
     >
-      <h2 id={headingId}>{t('preview:title')}</h2>
+      <h2 id={headingId}>{t(small ? 'preview:smallTitle' : 'preview:title')}</h2>
       {children}
     </section>
   );

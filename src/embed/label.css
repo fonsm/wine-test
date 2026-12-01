@@ -1,0 +1,135 @@
+/* The personalised label on a shop's product page (LabelOption.tsx). No width media queries
+   here: embedded, they turn into container queries on the app's own width (shadowCss.ts),
+   but the popup is sized by the window. */
+
+/* The block sits in the theme's product column: no page background of its own, so its text
+   takes the theme's text color too (readable on light and dark themes). Its buttons keep the
+   app's own colors. */
+.wld-root.label-option-root {
+  background: transparent;
+  color: inherit;
+}
+
+.label-option {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+.label-option-notice,
+.label-option-saved {
+  margin: 0;
+}
+
+.label-option-notice {
+  font-size: 0.875rem;
+}
+
+.label-option-root .bottle-preview-small .bottle-preview-message,
+.label-option-root .bottle-preview-small .editor-hint {
+  color: inherit;
+}
+
+.label-option-saved {
+  font-weight: 600;
+}
+
+/* After saving: the small bottle preview, with the text and "Edit label" beside it. */
+.label-option-ready {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.label-option-actions {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bottle-preview-small {
+  flex: 0 0 auto;
+  width: 120px;
+  gap: 0;
+}
+
+.bottle-preview-small h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bottle-preview-small .bottle-preview-flat {
+  height: 180px;
+}
+
+.bottle-preview-small .bottle-preview-message,
+.bottle-preview-small .editor-hint {
+  font-size: 0.75rem;
+}
+
+.label-option-button {
+  justify-self: start;
+}
+
+.label-option-alert {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The popup: full window on phones, at most 1200 px wide on large screens. */
+.label-dialog {
+  width: 100%;
+  height: 100%;
+  max-width: 1200px;
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* A field reached with Tab scrolls into view clear of the sticky header and "Save label" bar
+     (their heights are measured in LabelOption.tsx). */
+  scroll-padding-top: calc(var(--label-dialog-header-height, 0px) + 8px);
+  scroll-padding-bottom: calc(var(--label-dialog-save-height, 0px) + 8px);
+}
+
+.label-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.label-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 8px var(--gap);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.label-dialog-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* The padding is here, not on the app's root inside: that root resets box-sizing. */
+.label-dialog-body {
+  padding: var(--gap);
+}
+
+/* "Save label" stays in view at the bottom while the panel column scrolls past. */
+.save-label-panel {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}

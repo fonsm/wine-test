@@ -4,6 +4,8 @@
 
 export interface PreviewMessages {
   title: string;
+  /** The small preview of the saved label on a shop's product page. */
+  smallTitle: string;
   loading: string;
   loadFailed: string;
   canvasLabel: string;
@@ -14,6 +16,7 @@ export interface PreviewMessages {
 
 const en: PreviewMessages = {
   title: 'Bottle preview',
+  smallTitle: 'Your label',
   loading: 'Loading the 3D preview …',
   loadFailed: 'The preview could not be loaded. Reload the page to try again.',
   canvasLabel: 'Bottle with your label in 3D. Drag sideways to turn it.',
@@ -25,6 +28,7 @@ const en: PreviewMessages = {
 
 const de: PreviewMessages = {
   title: 'Flaschenvorschau',
+  smallTitle: 'Ihr Etikett',
   loading: 'Die 3D-Vorschau wird geladen …',
   loadFailed: 'Die Vorschau konnte nicht geladen werden. Laden Sie die Seite neu.',
   canvasLabel: 'Flasche mit Ihrem Etikett in 3D. Ziehen Sie seitlich, um sie zu drehen.',

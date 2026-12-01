@@ -64,43 +64,49 @@ npm run preview   # serve dist/ locally at http://localhost:4173
 
 For the Shopify test (a theme app extension on a product page), the app can run inside another page. `dist-embed/` is one flat folder, as a theme extension's `assets/` folder needs: `wine-label-designer.js`, `wine-label-designer.css`, and the chunks, fonts and thumbnails (`wld-*`). It contains only file types a theme app extension accepts (`.js`, `.css`, `.png` and a few more; checked on every build), so the fonts are built as scripts, see below. The script finds all other files next to itself, so they can be served from Shopify's CDN.
 
-The shop page needs one element and the script:
+The shop's product page needs one element, directly below the theme's variant picker, and the script:
 
 ```html
 <div
   data-wine-label-designer
   data-language="de"
-  data-bottle="riesling"
-  data-variant-id="45123456789012"
-  data-cart-add-url="/cart/add"
-  data-cart-url="/cart"
+  data-label-option="Label"
+  data-label-value="Personalised label"
+  data-original-value="Original label"
 >
-  <script type="application/json">
-    [{ "id": "riesling", "name": "Riesling-Flasche", "heightMm": 350, "bodyDiameterMm": 74, … }]
+  <script type="application/json" data-bottle>
+    { "id": "riesling", "name": "Riesling-Flasche", "heightMm": 350, "bodyDiameterMm": 74, … }
+  </script>
+  <script type="application/json" data-product>
+    { "options": ["Label"], "variants": [{ "id": 101, "options": ["Original label"] }, …] }
   </script>
 </div>
 <script type="module" src="…/wine-label-designer.js"></script>
 ```
 
 - `data-language`: the shop's language (`de`, `de-DE`, `en`, …). Other languages fall back to the browser language, then English.
-- `data-bottle`: the id of the product's bottle, which the app starts with. Optional.
-- `data-variant-id`, `data-cart-add-url`, `data-cart-url`: the product variant and the shop's cart routes, for "Add label to cart" (see "Orders" below). Optional: without them, or if one of them is not exactly in Shopify's form (digits; `/cart/add` and `/cart`, with an optional locale prefix such as `/en`), the app offers no cart and logs a console warning.
-- The JSON script: the shop's bottles, for example from a `bottle` metaobject. Each bottle has the fields of a file in `src/templates/data/bottles/` plus a `name` in the shop's language. Each bottle is checked like a built-in one (for example, the neck must be narrower than the body, and the body wider than 8 mm because of the rounded base edge); bad bottles are skipped with a console warning, and without any valid bottle the built-in ones are used. At most 50. Optional.
+- `data-label-option`, `data-label-value`, `data-original-value` and the `data-product` script: the product option for the label, its values with and without a personalised label, and the product's options and variants (see "Orders" below). Required: without them, or if they do not fit the product (no such option, or no variant with one of the values), the block shows nothing and logs a console warning.
+- The `data-bottle` script: **the product's bottle**, from the `bottle` metaobject the product's metafield `custom.bottle` points to. It has the fields of a file in `src/templates/data/bottles/` plus a `name` in the shop's language, and is checked like a built-in one (for example, the neck must be narrower than the body, and the body wider than 8 mm because of the rounded base edge). The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an invalid one, the app uses the standard bottle and logs a console warning.
 
-In a theme app extension, the block's Liquid writes this from the metaobjects. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
+In a theme app extension, the block's Liquid writes this from the product and its bottle metaobject. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
 
 ```liquid
 <div data-wine-label-designer
      data-language="{{ request.locale.iso_code }}"
-     data-bottle="{{ product.metafields.custom.bottle.value.system.handle }}"
-     data-variant-id="{{ product.selected_or_first_available_variant.id }}"
-     data-cart-add-url="{{ routes.cart_add_url }}"
-     data-cart-url="{{ routes.cart_url }}">
-  <script type="application/json">
-    [{%- for b in shop.metaobjects.bottle.values -%}
+     data-label-option="{{ block.settings.label_option }}"
+     data-label-value="{{ block.settings.label_value }}"
+     data-original-value="{{ block.settings.original_value }}">
+  {%- assign b = product.metafields.custom.bottle.value -%}
+  <script type="application/json" data-bottle>
+    {%- if b -%}
       {"id": {{ b.system.handle | json }}, "name": {{ b.name.value | json }},
-       "heightMm": {{ b.height_mm.value | json }}, …}{%- unless forloop.last -%},{%- endunless -%}
-    {%- endfor -%}]
+       "heightMm": {{ b.height_mm.value | json }}, …}
+    {%- else -%}null{%- endif -%}
+  </script>
+  <script type="application/json" data-product>
+    {"options": {{ product.options | json }}, "variants": [{%- for v in product.variants -%}
+      {"id": {{ v.id }}, "options": {{ v.options | json }}}{%- unless forloop.last -%},{%- endunless -%}
+    {%- endfor -%}]}
   </script>
 </div>
 <script type="module" src="{{ 'wine-label-designer.js' | asset_url }}"></script>
@@ -108,12 +114,13 @@ In a theme app extension, the block's Liquid writes this from the metaobjects. A
 
 How the embedded app behaves:
 
-- It lives in a **shadow root** on that element, so the theme's CSS does not reach it and its CSS does not reach the theme. Inherited styles are reset (including the text direction, so a right-to-left shop page does not mirror the app), and `rem` sizes are turned into `px`, because themes change the page's root font size. The layout breakpoints follow the app's own width (container queries), not the window's, because the app often sits in a narrow product column (`src/embed/shadowCss.ts`).
-- **Width:** it takes the full width the theme gives the block. Where a theme sizes blocks by their content (an inline-block, a grid `auto` column), it is 320 px wide at most and shrinks to a narrower, padded phone section instead of sticking out. The theme's CSS on the element itself beats the app's `:host` rule, so the shop's block repeats the layout inline: `style="display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; max-width: 100%"` (`e2e/embed.spec.ts` checks five theme layouts at 1280 px and on a padded 320 px phone).
-- It has **no page title, no `<main>` and no language switch**, follows the shop's language, and never changes the shop's document (title, `lang`) or stores anything, not even the language.
+- The element shows a short notice and **"Design label"** (after saving: **"Edit label"**); the designer opens in a **popup** (a modal `<dialog>`, the full window on phones, at most 1200 px wide on large screens). See "Orders" below.
+- It lives in a **shadow root** on that element, so the theme's CSS does not reach it and its CSS does not reach the theme. Inherited styles are reset (including the text direction, so a right-to-left shop page does not mirror the app), and `rem` sizes are turned into `px`, because themes change the page's root font size. The layout breakpoints follow the app's own width (container queries), not the window's (`src/embed/shadowCss.ts`); in the popup, the app has its own root, so they follow the popup's width.
+- **Width of the block:** it takes the full width the theme gives the block. Where a theme sizes blocks by their content (an inline-block, a grid `auto` column), it is 320 px wide at most and shrinks to a narrower, padded phone section instead of sticking out. The theme's CSS on the element itself beats the app's `:host` rule, so the shop's block repeats the layout inline: `style="display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; max-width: 100%"` (`e2e/embed.spec.ts` checks the block in five theme layouts at 1280 px and on a padded 320 px phone).
+- It has **no page title, no `<main>` and no language switch**, follows the shop's language, and never changes the shop's document (title, `lang`) or stores anything, not even the language. Outside its element, it only adds its PDF field to the theme's product forms and selects the label in the theme's variant picker (`src/embed/themeForm.ts`).
 - The label fonts are added to the page with the FontFace API (font rules inside a shadow root are ignored), from the same rules as `src/fonts/fonts.css`, under **the app's own names** (for example "WLD Playfair Display"). A theme can have a font with the same name, hosted elsewhere; the app must never make the browser load it. For the same reason, a font name the app does not know (for example from a design file) is shown in a generic font instead of being looked up on the page, and the interface itself uses only generic fonts (`system-ui, sans-serif`), in the standalone app too. Shopify accepts no font files in an extension, so each font is built into its own script that holds the unchanged font as a `data:` URL. The app loads that script the first time a label uses the font, then adds the font to the page (`src/embed/fontFaces.ts`). So, like before, a font loads only when a label uses it; it is about a third larger (about 7.4 MB for the whole folder instead of 6 MB), and less after compression.
-- **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data. The one exception is the order upload below.
-- `e2e/embed.spec.ts` checks all this, and the order upload, in a fake shop page (`e2e/shop/product.html`) with deliberately hostile theme CSS, with the page and the app's files on two different origins, like a shop and its CDN.
+- **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data. The app itself sends nothing; the theme's "Add to cart" sends the label (the order upload below).
+- `e2e/embed.spec.ts` checks all this, and the order upload, in a fake product page (`e2e/shop/product.html`) with deliberately hostile theme CSS, a variant picker, two product forms and another product's form, like the themes tested in the development store, with the page and the app's files on two different origins, like a shop and its CDN.
 
 ## CI
 
@@ -125,7 +132,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and on 
 src/
   app/        header and language switch
   editor/     label editor: canvas (Konva), panels, state with undo/redo
-  embed/      the embedded version for a shop page: settings from the page, shadow root, fonts
+  embed/      the embedded version for a shop page: settings from the page, shadow root, fonts,
+              the label block and popup, the bridge to the theme's product form
   export/     PDF export (pdf-lib): layout plan, writer, calibration page
   fonts/      bundled fonts (files in src/assets/fonts/)
   i18n/       i18next setup, language detection and storage, translation checks
@@ -169,13 +177,19 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 | 22  | Bundle size and first load                                                                        | `scripts/check-bundle-size.mjs` (in the build, CI), `e2e/first-load.spec.ts`                                                                                       | Part C step 2                                                                                        |
 | 23  | Prints and looks right on real hardware                                                           | —                                                                                                                                                                  | MANUAL-TEST.md Parts A–D                                                                             |
 
-### Orders: "Add label to cart"
+### Orders: the personalised label
 
-Decided by the project owner on 2026-11-29 (AGENTS.md, "Order upload"; the test that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md)). When the shop page gives the cart settings, the embedded app shows an **"Order the label"** panel above the PDF download:
+Decided by the project owner on 2026-11-29 and changed to the theme's own form on 2026-11-30 (AGENTS.md, "Order upload"; the tests that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md), [SHOPIFY-FORM-TEST.md](SHOPIFY-FORM-TEST.md) and [SHOPIFY-VARIANT-TEST.md](SHOPIFY-VARIANT-TEST.md)). The theme's own variant picker and "Add to cart" stay; the app adds a small block directly below the picker (decided by the owner on 2026-11-30, in place of a checkbox).
 
-1. A notice says that the label's print PDF, including any photos, is sent to the shop and stored there. The button is linked to it (`aria-describedby`).
-2. **"Add label to cart"** creates the print PDF (page in label size, with bleed) and sends one `POST` to the shop's own `/cart/add.js` (`src/embed/cart.ts`): the variant, quantity 1, and the PDF as the line item property **`Label PDF`**, with the fixed file name `wine-label.pdf`. Nothing else is sent: no design file, no text, no file names.
-3. Shopify stores the PDF on its CDN and puts its URL on the line item; it reaches the order. The app shows "The label is in the cart." with a link to the cart, or an error.
+- **The label is a variant.** Each wine with a personalised label has the product option **Label** with the values **Original label** and **Personalised label**; the personalised variants have the higher price, so the surcharge is **per bottle** (decided by the owner). The block settings name the option and both values.
+- **Picking "Personalised label"** in the theme's own picker opens the designer in the popup, as long as no label is saved. Only a real click or key counts; a page opened with that variant does not open the popup by itself.
+- **The block** shows a short notice that the label, including any photos, is sent to the shop with the order, and **"Design label"** (linked to the notice with `aria-describedby`), which selects "Personalised label" and opens the popup. Once a label is saved and the personalised variant is selected: a **small 3D preview** of the saved label on the product's bottle (120 px wide; the flat picture where 3D is not possible), with "Your personalised label is saved." and **"Edit label"** beside it, which opens the popup again with the design.
+- **"Save label"** in the popup, with the full notice before the button: creates the print PDF (page in label size, with bleed), attaches it as the hidden file field `properties[Label PDF]` (file name `wine-label.pdf`) to **every product form of this product** on the page (themes have a second one, for example a sticky bar; other products' forms are left alone), and keeps **Personalised label** selected, so the theme shows its price. The popup closes.
+- **Closing the popup without a saved label** (the close button or Escape) selects **Original label** again, so the shopper is not left with the higher price and a refused "Add to cart".
+- **The theme's "Add to cart"** sends the product, the selected variant and the PDF to the shop's own cart. The app itself sends nothing.
+- **"Original label"** in the theme's picker: with any variant other than a personalised one, the field is disabled, so the PDF is never sent with it. The saved label stays in memory: picking "Personalised label" again attaches it again, without the popup.
+- **Guard:** while a personalised variant is selected without a saved label, the field is required and empty: the browser refuses the form with "Please design your personalised label first." and the block shows the same message.
+- **"Buy it now" must be turned off** on products with a personalised label (theme editor → product template → **Buy buttons** → **Show dynamic checkout buttons**). It carries a saved label, but it gets past the guard (SHOPIFY-VARIANT-TEST.md, decided by the owner on 2026-11-30).
 
 The property name `Label PDF` is the same in every language, because the shop's Flow workflow looks for it. **Do not rename it** without changing the workflow.
 
@@ -191,7 +205,7 @@ These were decided without confirmed requirements and can be changed:
   The values live in one module, `src/print/geometry.ts`.
 - **Label size setting** (decided by the project owner): the editor offers the presets from `LABEL_SIZE_PRESETS` (for now only 90 × 120 mm) and a custom size. Custom sizes are limited to **30–300 mm** per side; design files with a size outside this range are refused. When the size changes, elements keep their size and their position relative to the label centre, and may stick out of a smaller label. Typing a size is one undo step. The low-resolution warning for uploads uses the current label size.
 - **Node.js 24** is the supported runtime.
-- **Order upload** (embedded only, see "Orders"): one label per cart item, **quantity 1** (the shopper changes it in the cart); the PDF is the print-shop layout (page in label size) **with bleed**, whatever is chosen for the download; the variant is the product's **selected or first available variant when the page loads** (the theme's variant picker is not followed); the label costs nothing extra (the product's price applies); after adding, the shopper stays on the page and gets a link to the cart.
+- **Order upload** (embedded only, see "Orders"): the PDF is the print-shop layout (page in label size) **with bleed**, whatever is chosen for the download; the quantity is the theme's (one label design for all bottles of that cart item); the design stays in memory until the page is reloaded, and is not stored; the option name and its values are written in the shop's main language (a translated storefront would need its own values); the app selects the value in the first radio button or list on the page that offers it (all three tested themes have one picker per product page).
 - **Image upload** (`src/upload`, limits in `src/upload/limits.ts`):
   - Maximum file size: **10 MB**.
   - Maximum image size: **8000 px per side and 40 megapixels**. Larger images are refused before decoding.
@@ -289,7 +303,7 @@ Things that are known and not done yet, roughly by importance:
 18. **One designer per page.** The embedded version starts only on the first `data-wine-label-designer` element.
 19. **No size check for `dist-embed/`.** The bundle-size check covers the standalone build. The embedded main file is about the same size (about 233 kB gzipped).
 20. **A flaky editor test with repeated runs.** `e2e/editor.spec.ts`, "build a label: add text, add an image, move it, undo", fails with software graphics when run with `--repeat-each` (also on `main`, 2026-11-27): the label canvas has no `<canvas>` yet when the test checks for it. It passed in every normal full run here. Not investigated yet; it may be a test that does not wait for the canvas, or a real delay in creating it.
-21. **Cart uploads cannot be deleted by the shop.** The PDF that "Add label to cart" sends stays on Shopify's CDN behind a public, unguessable link, also after the property or the Files copy is deleted (SHOPIFY-ORDER-TEST.md, rows 6 and 11). Whether Shopify's "Erase personal data" removes it is being tested (Part 5). Until then, a deletion request (GDPR Art. 17) cannot be fully met for the PDF.
-22. **The theme's own "Add to cart" button** stays on the product page and adds the product without a label. The shop should hide it on label products or explain the difference.
-23. **The variant picker is not followed.** The label is added with the variant selected when the page loaded.
-24. **Order flow tested in the development store on 2026-11-29**, by the project owner: the designer's "Add label to cart" button added the product with the label PDF; the test order (Bogus Gateway) showed **Label PDF** with a link to the PDF, and the Flow workflow put `order-<number>-label.pdf` into Content → Files. Before that, the fake shop page (`e2e/embed.spec.ts`) and a console script (SHOPIFY-ORDER-TEST.md). Still open: a theme other than Horizon, phones, and the items above (21–23). Note for testing: a running `shopify app dev` does not pick up designer changes; run `npm run sync-designer` in the app repository (or restart `npm run dev`), then reload the page.
+21. **Cart uploads cannot be deleted by the shop.** The label PDF sent with the cart item stays on Shopify's CDN behind a public, unguessable link, also after the property or the Files copy is deleted (SHOPIFY-ORDER-TEST.md, rows 6 and 11). Whether Shopify's "Erase personal data" removes it is being tested (Part 5). Until then, a deletion request (GDPR Art. 17) cannot be fully met for the PDF.
+22. **Solved on 2026-11-30: the theme's own "Add to cart"** now sends the label: the app attaches the PDF to the theme's form (see "Orders").
+23. **Solved on 2026-11-30: the variant picker.** The theme's form sends the variant the shopper picked; the app selects the personalised one.
+24. **Order flow tested in the development store on 2026-11-29**, by the project owner: the designer's "Add label to cart" button added the product with the label PDF; the test order (Bogus Gateway) showed **Label PDF** with a link to the PDF, and the Flow workflow put `order-<number>-label.pdf` into Content → Files. Before that, the fake shop page (`e2e/embed.spec.ts`) and a console script (SHOPIFY-ORDER-TEST.md). Still open: a theme other than Horizon, phones, and the items above (21–23). Note for testing: a running `shopify app dev` does not pick up designer changes; run `npm run sync-designer` in the app repository (or restart `npm run dev`), then reload the page. On 2026-11-30 the owner tested the way the popup now works, with console scripts, in Horizon, Atelier and Dwell: the theme's own "Add to cart" sends a file field added to its form with the selected variant, the variant can be selected from a script, and an empty required field stops "Add to cart" but not "Buy it now" (SHOPIFY-FORM-TEST.md, SHOPIFY-VARIANT-TEST.md). The popup itself is still to be tested in the store.

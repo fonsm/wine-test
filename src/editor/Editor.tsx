@@ -1,8 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { DEFAULT_FONT_FAMILY } from '../fonts/fonts';
 import { useT } from '../i18n/I18nContext';
-import { AddToCartPanel } from '../embed/AddToCartPanel';
-import type { CartConfig } from '../embed/config';
+import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
 import { ExportPanel } from '../export/ExportPanel';
 import { DesignFileControls } from '../model/DesignFileControls';
 import { templateDesign } from '../templates/catalog';
@@ -43,11 +42,19 @@ interface EditorProps {
   dispatch: EditorDispatch;
   /** Shown beside the canvas, for example the bottle preview. */
   preview?: ReactNode;
-  /** The shop's cart: offers "Add to cart" (embedded only). */
-  cart?: CartConfig | null;
+  /** "Save label" for the personalised label in a shop's popup (embedded only). */
+  labelSave?: LabelSave | null;
+  /** The bottle is set from outside (the shop's product): no bottle choice. */
+  fixedBottle?: boolean;
 }
 
-export function Editor({ state, dispatch, preview, cart = null }: EditorProps) {
+export function Editor({
+  state,
+  dispatch,
+  preview,
+  labelSave = null,
+  fixedBottle = false,
+}: EditorProps) {
   const t = useT();
   const design = state.history.present;
   const selected = selectedElement(state);
@@ -176,9 +183,13 @@ export function Editor({ state, dispatch, preview, cart = null }: EditorProps) {
           onApplyTemplate={(id) => {
             dispatch({ type: 'applyTemplate', design: templateDesign(id) });
           }}
-          onPickBottle={(bottleId) => {
-            dispatch({ type: 'setBottle', bottleId });
-          }}
+          onPickBottle={
+            fixedBottle
+              ? undefined
+              : (bottleId) => {
+                  dispatch({ type: 'setBottle', bottleId });
+                }
+          }
         />
         <LabelSizePanel
           size={design.labelSize}
@@ -201,12 +212,16 @@ export function Editor({ state, dispatch, preview, cart = null }: EditorProps) {
             dispatch({ type: 'select', id });
           }}
         />
-        {cart && <AddToCartPanel design={design} cart={cart} />}
+        {labelSave && <SaveLabelPanel design={design} save={labelSave} />}
         <ExportPanel design={design} />
         <DesignFileControls
           design={design}
           onLoad={(loaded) => {
-            dispatch({ type: 'load', design: loaded });
+            // A fixed bottle (the shop's product) stays, whatever bottle the file was made for.
+            dispatch({
+              type: 'load',
+              design: fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded,
+            });
           }}
         />
       </div>

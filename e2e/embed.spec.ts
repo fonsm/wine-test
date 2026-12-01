@@ -4,15 +4,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
-import { IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
+import { serializeDesign } from '../src/model/serialize';
+import { sampleDesign } from '../src/model/testing/fixtures';
+import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
 import { privacyProblems, recordRequests, type AllowedSource } from './privacy';
 
 const SHOP = 'https://wine-shop.example';
 const PRODUCT_PATH = '/products/custom-label';
 const CDN = 'https://cdn.shop.example';
-/** The shop's AJAX cart endpoint (data-cart-add-url in product.html, plus ".js"). */
+/** The shop's AJAX cart endpoint, where the theme's own product forms send to. */
 const CART_ADD = `${SHOP}/cart/add.js`;
-const VARIANT_ID = '45123456789012';
 const ASSETS = '/extensions/test-extension/assets/';
 
 const de = createI18n('de').t;
@@ -27,7 +28,10 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
-async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> {
+async function openShop(
+  page: Page,
+  { withoutBottle = false } = {},
+): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
     const request = route.request();
@@ -36,7 +40,7 @@ async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> 
       return route.fulfill({
         json: {
           id: 1,
-          variant_id: Number(VARIANT_ID),
+          variant_id: 102,
           quantity: 1,
           properties: { 'Label PDF': 'https://cdn.shopify.example/s/files/1/uploads/abc.pdf' },
         },
@@ -63,6 +67,16 @@ async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> 
   await page.route('https://theme-fonts.example/**', (route) =>
     route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } }),
   );
+  if (withoutBottle) {
+    // A product without its bottle metafield: the block outputs null. The page is parsed by
+    // then ("interactive"), and the app's module script has not run yet.
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        const bottle = document.querySelector('[data-bottle]');
+        if (document.readyState === 'interactive' && bottle) bottle.textContent = 'null';
+      });
+    });
+  }
   await page.goto(`${SHOP}${PRODUCT_PATH}`);
   return recorder;
 }
@@ -73,37 +87,63 @@ const SOURCES: AllowedSource[] = [
 ];
 
 const bottles = (page: Page) => page.getByRole('group', { name: de('templates:bottles') });
+const popup = (page: Page) => page.getByRole('dialog', { name: de('export:label.dialogTitle') });
+/** The block's button that opens the popup (before a label is saved). */
+const designButton = (page: Page) => page.getByRole('button', { name: de('export:label.design') });
+/** The block's short privacy notice, a paragraph as wide as the block. */
+const blockNotice = (page: Page) => page.getByText(de('export:label.notice'));
+/** A value in the theme's own variant picker (e2e/shop/product.html). */
+const radio = (page: Page, value: string) =>
+  page.locator(`[data-theme-picker] input[value="${value}"]`);
 
-test("runs in the shop page in the shop's language, with the shop's bottles", async ({ page }) => {
-  const warnings: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'warning') warnings.push(message.text());
-  });
+/** The designer opens in a popup when the shopper picks "Personalised label" in the theme. */
+async function openPopup(page: Page) {
+  await radio(page, 'Personalised label').check();
+  await expect(popup(page)).toBeVisible();
+}
+
+test("runs in the shop page in the shop's language, with the product's bottle", async ({
+  page,
+}) => {
   await openShop(page);
+  await openPopup(page);
 
   await expect(page.getByRole('region', { name: de('app:title') })).toBeVisible();
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
-  await expect(bottles(page).getByRole('button')).toHaveText([
-    'Riesling-Flasche (Shop)',
-    'Spätburgunder-Flasche (Shop)',
-  ]);
-  await expect(bottles(page).getByRole('button', { pressed: true })).toHaveText(
-    'Riesling-Flasche (Shop)',
-  );
+  await expect(
+    page.getByRole('heading', { name: de('templates:titleTemplatesOnly') }),
+  ).toBeVisible();
+  // The bottle is the product's, chosen in the shop admin: the shopper gets no bottle choice.
   const preview = page.getByTestId('bottle-preview');
   await expect(preview).toHaveAttribute('data-bottle', 'shop-schlegel');
   await expect(preview).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
-
-  // The badly typed shop bottle is skipped and reported on the console, not shown.
-  expect(warnings.join('\n')).toContain('typo');
+  await expect(bottles(page)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: de('templates:templates') })).toBeVisible();
 
   // The page stays the shop's: its title, language, single <main> and <h1>; nothing stored.
   expect(await page.title()).toBe('Eigenes Etikett – Testshop');
   expect(await page.locator('html').getAttribute('lang')).toBe('de');
   await expect(page.locator('main')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Eigenes Etikett');
+  // Opened from the theme's picker: the personalised label is selected there.
+  await expect(radio(page, 'Personalised label')).toBeChecked();
   await expect(page.getByRole('button', { name: 'Deutsch (DE)' })).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+});
+
+test('opening a design file for another bottle keeps the standard bottle', async ({ page }) => {
+  // Without the product's bottle, the standard bottle is used; the shopper cannot change it.
+  await openShop(page, { withoutBottle: true });
+  await openPopup(page);
+  const preview = page.getByTestId('bottle-preview');
+  await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
+
+  // A design saved in the standalone app, for another bottle.
+  const design = { ...sampleDesign(), bottleId: 'schlegel-750' };
+  await chooseFile(page, DESIGN_INPUT, 'design.json', 'application/json', {
+    text: serializeDesign(design),
+  });
+  await expect(page.getByTestId('design-file-status')).toBeVisible();
+  await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
 });
 
 test("the shop theme's CSS does not change the app", async ({ page }) => {
@@ -123,7 +163,10 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
       };
     });
   const targets = (target: Page) => [
-    target.getByRole('heading', { name: de('templates:title') }),
+    // The gallery's heading: with the bottle choice standalone, without it in the shop.
+    target.getByRole('heading', {
+      name: new RegExp(`^(${de('templates:title')}|${de('templates:titleTemplatesOnly')})$`),
+    }),
     target.getByRole('button', { name: de('editor:addText') }),
     target.getByRole('combobox', { name: de('editor:labelSize.title') }),
   ];
@@ -134,36 +177,31 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
   const standalone = await Promise.all(targets(page).map(look));
 
   await openShop(page);
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
+  await openPopup(page);
+  await expect(
+    page.getByRole('heading', { name: de('templates:titleTemplatesOnly') }),
+  ).toBeVisible();
   expect(await Promise.all(targets(page).map(look))).toEqual(standalone);
 });
 
-test('in a narrow column on a wide screen, and on a right-to-left page, the layout holds', async ({
+test('in the popup on a wide screen, and on a right-to-left page, the layout holds', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openShop(page);
-  const host = page.locator('#wine-label-designer');
-  const stage = page.getByTestId('label-canvas');
-  const panel = page.getByRole('heading', { name: de('templates:title') });
-  await expect(panel).toBeVisible();
-
-  // Wide column: the panel is next to the label.
-  const wide = { stage: await stage.boundingBox(), panel: await panel.boundingBox() };
-  expect(wide.panel?.x).toBeGreaterThan((wide.stage?.x ?? 0) + (wide.stage?.width ?? 0) - 1);
-
-  // A product column of 400 px with an RTL page around it (for example an Arabic theme).
+  // A right-to-left page around the app (for example an Arabic theme).
   await page.evaluate(() => {
     document.documentElement.dir = 'rtl';
-    const element = document.querySelector<HTMLElement>('#wine-label-designer');
-    if (element) element.style.width = '400px';
   });
-  await expect
-    .poll(async () => (await panel.boundingBox())?.y ?? 0)
-    .toBeGreaterThan(
-      ((await stage.boundingBox())?.y ?? 0) + ((await stage.boundingBox())?.height ?? 0) - 1,
-    );
-  const box = await host.boundingBox();
+  await openPopup(page);
+  const stage = page.getByTestId('label-canvas');
+  const panel = page.getByRole('heading', { name: de('templates:titleTemplatesOnly') });
+  await expect(panel).toBeVisible();
+
+  // The popup is wide: the panel is next to the label, inside the popup.
+  const box = await popup(page).boundingBox();
+  const wide = { stage: await stage.boundingBox(), panel: await panel.boundingBox() };
+  expect(wide.panel?.x).toBeGreaterThan((wide.stage?.x ?? 0) + (wide.stage?.width ?? 0) - 1);
   for (const target of [stage, panel, page.getByRole('button', { name: de('editor:addText') })]) {
     const inner = await target.boundingBox();
     expect(inner?.x ?? -1).toBeGreaterThanOrEqual((box?.x ?? 0) - 1);
@@ -171,11 +209,12 @@ test('in a narrow column on a wide screen, and on a right-to-left page, the layo
       (box?.x ?? 0) + (box?.width ?? 0) + 1,
     );
   }
-  expect(
-    await page
-      .getByRole('button', { name: de('editor:addText') })
-      .evaluate((element) => getComputedStyle(element).direction),
-  ).toBe('ltr');
+  for (const target of [
+    page.getByRole('button', { name: de('editor:addText') }),
+    blockNotice(page),
+  ]) {
+    expect(await target.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
+  }
 });
 
 test('takes the full width also in theme layouts that size blocks to their content', async ({
@@ -183,9 +222,9 @@ test('takes the full width also in theme layouts that size blocks to their conte
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openShop(page);
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
+  await expect(designButton(page)).toBeVisible();
   const host = page.locator('#wine-label-designer');
-  const panel = page.getByRole('heading', { name: de('templates:title') });
+  const panel = blockNotice(page);
 
   // How themes lay out the blocks of a section (the designer's element is a child of <main>).
   // Flex and block layouts give the block a width: the designer takes all of it. Layouts that
@@ -245,7 +284,7 @@ test('takes the full width also in theme layouts that size blocks to their conte
       .catch(() => undefined);
     expect(await width(), name).toBeGreaterThanOrEqual(minimum);
     expect(await width(), name).toBeLessThanOrEqual(available + 1);
-    // The app inside is usable at that width.
+    // The block's notice and button inside are usable at that width.
     expect((await panel.boundingBox())?.width ?? 0, name).toBeGreaterThan(200);
   }
 });
@@ -255,10 +294,10 @@ test('fits padded sections on a small phone in every theme layout, without sidew
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await openShop(page);
-  await expect(page.getByRole('heading', { name: de('templates:title') })).toBeVisible();
+  await expect(designButton(page)).toBeVisible();
   const host = page.locator('#wine-label-designer');
 
-  // Themes pad their sections, so less than the 320 px fallback is left. The designer must
+  // Themes pad their sections, so less than the 320 px fallback is left. The block must
   // shrink to the room it gets in every layout, also those that size a block by its content.
   const layouts = [
     {
@@ -322,7 +361,7 @@ test('fits padded sections on a small phone in every theme layout, without sidew
   }
 });
 
-test('no accessibility problems in the embedded app (WCAG 2.2 A and AA, as a11y.spec.ts)', async ({
+test('no accessibility problems in the embedded block (WCAG 2.2 A and AA, as a11y.spec.ts)', async ({
   page,
 }) => {
   for (const size of [
@@ -331,9 +370,8 @@ test('no accessibility problems in the embedded app (WCAG 2.2 A and AA, as a11y.
   ]) {
     await page.setViewportSize(size);
     await openShop(page);
-    await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
-      timeout: 20_000,
-    });
+    // The block below the theme's picker (the open popup: see 'personalised label' below).
+    await expect(designButton(page)).toBeVisible();
     // Only the app: the shop page around it is the theme's responsibility.
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -359,11 +397,12 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
 }) => {
   await captureDownloads(page);
   const { requests: recordedRequests, sockets } = await openShop(page);
+  await openPopup(page);
   await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
     timeout: 20_000,
   });
 
-  // Template (loads its fonts from the CDN), own text, other bottle, photo, PDF.
+  // Template (loads its fonts from the CDN), own text, photo, PDF.
   await page
     .getByRole('group', { name: de('templates:templates') })
     .getByRole('button', { name: de('templates:templateNames.classic') })
@@ -371,8 +410,6 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
   const layers = page.getByRole('list', { name: de('editor:layers') });
   await layers.getByRole('button', { name: 'Spätburgunder' }).click();
   await page.getByLabel(de('editor:fields.text'), { exact: true }).fill(USER_TEXT);
-  await bottles(page).getByRole('button', { name: 'Spätburgunder-Flasche (Shop)' }).click();
-  await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-bottle', 'shop-burgund');
   await chooseFile(page, IMAGE_INPUT, PHOTO_NAME, 'image/jpeg', {
     canvas: { type: 'image/jpeg', width: 1200, height: 900 },
   });
@@ -444,69 +481,419 @@ async function makeLabel(page: Page) {
   await expect(layers.getByRole('button', { name: de('editor:imageLayer') })).toBeVisible();
 }
 
-test("Add to cart: after the notice, one POST with the PDF to the shop's own cart, nothing else", async ({
-  page,
-}) => {
-  const { requests: recordedRequests } = await openShop(page);
-  await makeLabel(page);
+// The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the
+// theme's own picker (or "Design label" in the block) opens the designer in a popup; "Save
+// label" attaches the PDF to the theme's product forms. The theme's own button sends it.
+test.describe('personalised label in a popup', () => {
+  const themeAdd = (page: Page) => page.locator('#product-form-main button');
+  const price = (page: Page) => page.locator('[data-theme-price]');
+  const editButton = (page: Page) => page.getByRole('button', { name: de('export:label.edit') });
 
-  const button = page.getByRole('button', { name: de('export:cart.add') });
-  await expect(page.getByText(de('export:cart.notice'))).toBeVisible();
-  await expect(button).toHaveAccessibleDescription(de('export:cart.notice'));
+  /** The theme's cart requests: the names of the form's parts, and the whole body. */
+  function cartPosts(page: Page) {
+    const posts: { names: string[]; body: string }[] = [];
+    page.on('request', (request) => {
+      if (request.url() !== CART_ADD || request.method() !== 'POST') return;
+      const body = request.postData() ?? '';
+      posts.push({ names: [...body.matchAll(/; name="([^"]+)"/g)].map((m) => m[1] ?? ''), body });
+    });
+    return posts;
+  }
 
-  const sent = page.waitForRequest((request) => request.method() !== 'GET');
-  await button.click();
-  const upload = await sent;
-  await expect(page.getByTestId('cart-status')).toContainText(de('export:cart.done'));
-  await expect(page.getByRole('link', { name: de('export:cart.viewCart') })).toHaveAttribute(
-    'href',
-    '/cart',
-  );
-
-  // The request: the shop's own cart endpoint, the variant, quantity 1 and the PDF only.
-  expect(upload.method()).toBe('POST');
-  expect(upload.url()).toBe(CART_ADD);
-  // As text: the PDF's bytes are not exact here, but the form's parts and markers are.
-  const body = upload.postData() ?? '';
-  expect([...body.matchAll(/; name="([^"]+)"/g)].map((match) => match[1])).toEqual([
-    'id',
-    'quantity',
-    'properties[Label PDF]',
-  ]);
-  expect(body).toMatch(new RegExp(`name="id"\\r\\n\\r\\n${VARIANT_ID}\\r\\n`));
-  expect(body).toMatch(/name="quantity"\r\n\r\n1\r\n/);
-  expect(body).toContain('filename="wine-label.pdf"');
-  expect(body).toContain('Content-Type: application/pdf');
-  expect(body).toContain('%PDF-');
-  // The user's data is only inside the PDF: not in the address, the headers or the file name.
-  const outside = [upload.url(), ...Object.values(await upload.allHeaders())].join('\n');
-  expect(outside).not.toContain(USER_TEXT);
-  expect(outside).not.toContain(PHOTO_NAME);
-  expect(body).not.toContain(PHOTO_NAME);
-
-  // Every other request follows the usual rules, and this was the only one that sent data.
-  const requests = await recordedRequests();
-  const others = requests.filter(
-    (request) => !(request.method === 'POST' && request.url === CART_ADD),
-  );
-  expect(requests.length - others.length).toBe(1);
-  expect(privacyProblems(others, { sources: SOURCES, userData: [USER_TEXT, PHOTO_NAME] })).toEqual(
-    [],
-  );
-});
-
-test.describe('when the shop refuses', () => {
-  // The browser itself logs the refused request (HTTP 422) as a console error.
-  test.use({ expectedConsoleErrors: [/status of 422/] });
-
-  test('Add to cart says so', async ({ page }) => {
-    await openShop(page);
-    // Registered last, so it answers instead of the shop route in openShop.
-    await page.route(CART_ADD, (route) =>
-      route.fulfill({ status: 422, json: { status: 422, description: 'Sold out' } }),
-    );
+  async function saveLabel(page: Page) {
+    await openPopup(page);
     await makeLabel(page);
-    await page.getByRole('button', { name: de('export:cart.add') }).click();
-    await expect(page.getByRole('alert')).toHaveText(de('export:cart.failed'));
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+  }
+
+  test('shows "Design label" with its notice; the original label is ordered without a PDF', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await expect(designButton(page)).toHaveAccessibleDescription(de('export:label.notice'));
+    expect(de('export:label.notice')).toMatch(/Fotos/);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(popup(page)).toBeHidden();
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+    expect(posts[0]?.body).toMatch(/name="id"\r\n\r\n101\r\n/);
+  });
+
+  test('"Design label" selects the personalised label and opens the popup', async ({ page }) => {
+    await openShop(page);
+    await designButton(page).click();
+    await expect(popup(page)).toBeVisible();
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(price(page)).toHaveText('17,00 €');
+  });
+
+  test('closing the popup without saving goes back to the original label', async ({ page }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await openPopup(page);
+    await expect(price(page)).toHaveText('17,00 €');
+    await popup(page)
+      .getByRole('button', { name: de('export:label.close') })
+      .click();
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+    await expect(price(page)).toHaveText('12,00 €');
+
+    // Escape closes it the same way.
+    await openPopup(page);
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+    // The theme switches its form a moment later (like loading the variant); then add.
+    await expect(price(page)).toHaveText('12,00 €');
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+  });
+
+  test('refuses "Add to cart" for the personalised variant without a label, and says why', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await expect(designButton(page)).toBeVisible();
+    // Selected without a click by the shopper, as when the page opens with that variant: the
+    // popup does not open by itself.
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(price(page)).toHaveText('17,00 €');
+    await expect(popup(page)).toBeHidden();
+
+    await themeAdd(page).click();
+    await expect(page.getByRole('alert')).toHaveText(de('export:label.required'));
+    const message = await page
+      .locator('#product-form-main input[type="file"]')
+      .evaluate((field: HTMLInputElement) => field.validationMessage);
+    expect(message).toBe(de('export:label.required'));
+    await page.waitForTimeout(300);
+    expect(posts).toEqual([]);
+  });
+
+  test('Save label attaches the PDF, the theme sends it; the app itself sends nothing', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    const { requests: recordedRequests } = await openShop(page);
+    await saveLabel(page);
+
+    await expect(page.getByText(de('export:label.saved'))).toBeVisible();
+    await expect(editButton(page)).toBeVisible();
+
+    // A small preview of the saved label on the product's bottle, next to "Edit label".
+    const small = page.getByTestId('bottle-preview-small');
+    await expect(small).toHaveAttribute('data-bottle', 'shop-schlegel');
+    await expect(small).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
+    const smallBox = await small.boundingBox();
+    const editBox = await editButton(page).boundingBox();
+    expect(smallBox?.width ?? 0).toBeLessThanOrEqual(180);
+    expect(smallBox?.width ?? 0).toBeGreaterThan(60);
+    expect(Math.abs((smallBox?.y ?? 0) - (editBox?.y ?? 999))).toBeLessThan(smallBox?.height ?? 0);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .include('#wine-label-designer')
+      .analyze();
+    expect(violations.map((violation) => violation.id)).toEqual([]);
+    await expect(designButton(page)).toHaveCount(0);
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(price(page)).toHaveText('17,00 €');
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[name="id"]`)).toHaveValue('102');
+      await expect(page.locator(`${form} input[name="properties[Label PDF]"]`)).toHaveCount(1);
+    }
+    // Another product's form on the page gets nothing, nor a form that sends to another site.
+    await expect(page.locator('#quick-add-other input[type="file"]')).toHaveCount(0);
+    await expect(page.locator('#foreign-form input[type="file"]')).toHaveCount(0);
+    // Nothing has left the browser yet.
+    expect((await recordedRequests()).filter((request) => request.method !== 'GET')).toEqual([]);
+
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    const { names, body } = posts[0] ?? { names: [], body: '' };
+    expect(names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
+    expect(body).toMatch(/name="id"\r\n\r\n102\r\n/);
+    expect(body).toContain('filename="wine-label.pdf"');
+    expect(body).toContain('Content-Type: application/pdf');
+    expect(body).toContain('%PDF-');
+    expect(body).not.toContain(PHOTO_NAME);
+
+    // Every other request follows the usual rules.
+    const requests = await recordedRequests();
+    const others = requests.filter((request) => request.method !== 'POST');
+    expect(requests.length - others.length).toBe(1);
+    expect(
+      privacyProblems(others, { sources: SOURCES, userData: [USER_TEXT, PHOTO_NAME] }),
+    ).toEqual([]);
+
+    // "Edit label" opens the popup again, with the design kept; closing it keeps the label.
+    await editButton(page).click();
+    await expect(popup(page)).toBeVisible();
+    await expect(
+      popup(page)
+        .getByRole('list', { name: de('editor:layers') })
+        .getByRole('button', { name: USER_TEXT }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Personalised label')).toBeChecked();
+    await expect(editButton(page)).toBeVisible();
+  });
+
+  test('closing the popup while the PDF is still being made cancels the save', async ({ page }) => {
+    await openShop(page);
+    // The PDF code loads slowly, so the shopper can close the popup before it is ready.
+    await page.route(`${CDN}${ASSETS}wld-exportPdf-*.js`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    await openPopup(page);
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await popup(page)
+      .getByRole('button', { name: de('export:label.close') })
+      .click();
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+
+    // Well after the PDF would have been ready: still the original label, nothing attached.
+    await page.waitForTimeout(3000);
+    await expect(radio(page, 'Original label')).toBeChecked();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    await expect(designButton(page)).toBeVisible();
+    await expect(editButton(page)).toHaveCount(0);
+    expect(
+      await page
+        .locator('#product-form-main input[type="file"]')
+        .evaluate((field: HTMLInputElement) => field.files?.length ?? 0),
+    ).toBe(0);
+  });
+
+  test('a theme that resets its form after adding still sends the PDF the next time', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await saveLabel(page);
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+
+    // Some themes reset the form after "Add to cart"; that empties file fields.
+    await page.locator('#product-form-main').evaluate((form: HTMLFormElement) => {
+      form.reset();
+    });
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]?.names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
+    expect(posts[1]?.body).toContain('%PDF-');
+  });
+
+  test('a form that changes to another product or another site loses the PDF', async ({ page }) => {
+    await openShop(page);
+    await saveLabel(page);
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[name="properties[Label PDF]"]`)).toHaveCount(1);
+    }
+
+    // The theme reuses its forms: the sticky bar now adds another product, and the main form
+    // sends to another site. Neither may keep the label.
+    await page.evaluate(() => {
+      const sticky = document.querySelector<HTMLFormElement>('#product-form-sticky');
+      const main = document.querySelector<HTMLFormElement>('#product-form-main');
+      if (!sticky || !main) throw new Error('forms missing');
+      (sticky.elements.namedItem('id') as HTMLInputElement).value = '999';
+      main.action = 'https://other-site.example/cart/add';
+      // Any later sync (a click, a page change) must clean up.
+      document.body.append(document.createElement('div'));
+    });
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[type="file"]`)).toHaveCount(0);
+    }
+  });
+
+  test('the original label is sent without the PDF; back to personalised, the label is kept', async ({
+    page,
+  }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await saveLabel(page);
+
+    await radio(page, 'Original label').check();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+    await expect(designButton(page)).toBeVisible();
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]?.names).toEqual(['id', 'quantity']);
+
+    // Back to the personalised label: the saved label is attached again, without the popup.
+    await radio(page, 'Personalised label').check();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('102');
+    await expect(editButton(page)).toBeVisible();
+    await expect(popup(page)).toBeHidden();
+    await themeAdd(page).click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1]?.names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
+  });
+
+  test('after the first save, keyboard focus is on "Edit label"', async ({ page }) => {
+    await openShop(page);
+    await designButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(popup(page)).toBeVisible();
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+    await expect(editButton(page)).toBeFocused();
+  });
+
+  test("the block's text follows the theme's text color, also on a dark theme", async ({
+    page,
+  }) => {
+    await openShop(page);
+    await page.evaluate(() => {
+      document.body.style.background = 'rgb(20, 20, 20)';
+      document.body.style.color = 'rgb(240, 240, 240)';
+    });
+    await expect(blockNotice(page)).toHaveCSS('color', 'rgb(240, 240, 240)');
+  });
+
+  test('a focused field in the popup is never hidden under its sticky header or Save bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openShop(page);
+    await designButton(page).click();
+    await makeLabel(page);
+    const covered: string[] = [];
+    for (let step = 0; step < 60; step += 1) {
+      await page.keyboard.press('Tab');
+      const problem = await page.evaluate(() => {
+        let active: Element | null = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        const dialog = active?.closest('dialog');
+        if (!active || !dialog || active === dialog) return null;
+        const header = dialog.querySelector('.label-dialog-header');
+        const bar = dialog.querySelector('.save-label-panel');
+        if (header?.contains(active) || bar?.contains(active)) return null;
+        const box = active.getBoundingClientRect();
+        if (box.height === 0) return null;
+        // Covered: part of the field lies under the header or the bar.
+        const overlaps = (part: Element | null | undefined) => {
+          if (!part) return false;
+          const cover = part.getBoundingClientRect();
+          return box.bottom > cover.top + 1 && box.top < cover.bottom - 1;
+        };
+        return overlaps(header) || overlaps(bar)
+          ? `${active.tagName} ${active.getAttribute('aria-label') ?? active.textContent}`
+          : null;
+      });
+      if (problem) covered.push(problem);
+    }
+    expect(covered).toEqual([]);
+  });
+
+  test('a theme form with novalidate is still refused without a label', async ({ page }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await page.locator('#product-form-main').evaluate((form: HTMLFormElement) => {
+      form.noValidate = true;
+    });
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(price(page)).toHaveText('17,00 €');
+    await themeAdd(page).click();
+    await expect(page.getByRole('alert')).toHaveText(de('export:label.required'));
+    await page.waitForTimeout(300);
+    expect(posts).toEqual([]);
+  });
+
+  test('a theme script clicking the picker does not open the popup', async ({ page }) => {
+    await openShop(page);
+    await expect(designButton(page)).toBeVisible();
+    // For example a theme that restores the variant from the address.
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.click();
+    });
+    await expect(price(page)).toHaveText('17,00 €');
+    await page.waitForTimeout(500);
+    await expect(popup(page)).toBeHidden();
+  });
+
+  test("another product's picker with the same values does not open this designer", async ({
+    page,
+  }) => {
+    await openShop(page);
+    await expect(designButton(page)).toBeVisible();
+    // A quick-add card of another wine, with its own label picker.
+    await page.evaluate(() => {
+      const card = document.createElement('section');
+      card.innerHTML =
+        '<fieldset><legend>Other wine</legend>' +
+        '<label><input type="radio" name="other-label" value="Original label" checked> Original label</label>' +
+        '<label><input type="radio" name="other-label" value="Personalised label"> Personalised label</label>' +
+        '</fieldset>' +
+        '<form id="quick-add-picker" action="/cart/add" method="post">' +
+        '<input type="hidden" name="id" value="999"><button type="submit">Add</button></form>';
+      document.body.append(card);
+    });
+    await page.locator('input[name="other-label"][value="Personalised label"]').check();
+    await page.waitForTimeout(500);
+    await expect(popup(page)).toBeHidden();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+  });
+
+  test('the popup fills a phone screen and has no accessibility problems', async ({ page }) => {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 320, height: 640 },
+    ]) {
+      await page.setViewportSize(size);
+      await openShop(page);
+      await designButton(page).click();
+      await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
+        timeout: 20_000,
+      });
+      const box = await popup(page).boundingBox();
+      if (size.width === 320) {
+        expect(box?.width).toBeCloseTo(320, 0);
+        expect(box?.height).toBeCloseTo(640, 0);
+      } else {
+        expect(box?.width).toBe(1200);
+      }
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .include('#wine-label-designer')
+        .analyze();
+      expect(
+        violations.map(
+          (violation) =>
+            `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
+        ),
+        `${String(size.width)} px`,
+      ).toEqual([]);
+      // The popup's content scrolls inside it, never sideways.
+      expect(
+        await popup(page).evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    }
   });
 });

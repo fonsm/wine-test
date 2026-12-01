@@ -39,7 +39,13 @@ const nextFrame = () =>
     });
   });
 
-export default function BottlePreview({ design }: { design: Design }) {
+export default function BottlePreview({
+  design,
+  small = false,
+}: {
+  design: Design;
+  small?: boolean;
+}) {
   const t = useT();
   const bottle = bottleShape(design.bottleId);
   const [mode, setMode] = useState<PreviewMode>('loading');
@@ -142,7 +148,13 @@ export default function BottlePreview({ design }: { design: Design }) {
 
   const message = reason === 'slow' ? t('preview:fallbackSlow') : t('preview:fallbackNoWebgl');
   return (
-    <PreviewSection mode={mode} bottleId={bottle.id} fallback={reason} sectionRef={sectionRef}>
+    <PreviewSection
+      mode={mode}
+      bottleId={bottle.id}
+      fallback={reason}
+      sectionRef={sectionRef}
+      small={small}
+    >
       {mode === 'loading' && <p className="editor-hint">{t('preview:loading')}</p>}
       {reason && (
         <p role="status" className="bottle-preview-message">

@@ -4,6 +4,8 @@
 
 export interface TemplateMessages {
   title: string;
+  /** The heading without the bottle choice (embedded in a shop). */
+  titleTemplatesOnly: string;
   templates: string;
   bottles: string;
   replaceHint: string;
@@ -13,6 +15,7 @@ export interface TemplateMessages {
 
 const en: TemplateMessages = {
   title: 'Templates and bottle',
+  titleTemplatesOnly: 'Templates',
   templates: 'Template',
   bottles: 'Bottle',
   replaceHint: 'A template replaces the label. Undo brings your previous label back.',
@@ -32,6 +35,7 @@ const en: TemplateMessages = {
 
 const de: TemplateMessages = {
   title: 'Vorlagen und Flasche',
+  titleTemplatesOnly: 'Vorlagen',
   templates: 'Vorlage',
   bottles: 'Flasche',
   replaceHint:
