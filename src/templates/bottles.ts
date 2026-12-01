@@ -41,6 +41,16 @@ export const bottleParamsSchema = z
     capsuleBottomMm: length,
     glassColor: color,
     capsuleColor: color,
+    /**
+     * Optional: the measured outline (for example from the glass maker's technical drawing),
+     * from the edge of the base (y 0) to the top, going upwards. It replaces the outline built
+     * from the parameters above; they still describe the bottle (body width, label zone,
+     * capsule) and must match it.
+     */
+    outline: z
+      .array(z.strictObject({ r: z.number().min(0).max(1000), y: z.number().min(0).max(1000) }))
+      .min(2)
+      .optional(),
   })
   .superRefine((bottle, ctx) => {
     const problem = (path: string, message: string) => {
@@ -67,6 +77,21 @@ export const bottleParamsSchema = z
       problem('neckBottomMm', 'The neck must start below the lip');
     if (bottle.capsuleBottomMm <= bottle.bodyTopMm || bottle.capsuleBottomMm >= bottle.heightMm)
       problem('capsuleBottomMm', 'The capsule must start between the shoulder and the top');
+    const { outline } = bottle;
+    if (outline) {
+      if (outline[0]?.y !== 0 || outline.at(-1)?.y !== bottle.heightMm)
+        problem('outline', 'The outline must run from the base (0) to the top (heightMm)');
+      if (outline.some((point, i) => i > 0 && point.y < (outline[i - 1]?.y ?? 0)))
+        problem('outline', 'The outline must go upwards');
+      const shape = { profile: outline };
+      const body = bottle.bodyDiameterMm / 2;
+      for (let y = bottle.labelZone.bottomMm; y <= bottle.labelZone.topMm; y += 1) {
+        if (Math.abs(radiusAt(shape, y) - body) > 1e-6) {
+          problem('outline', 'The outline must be as wide as the body where labels go');
+          break;
+        }
+      }
+    }
   });
 
 export type BottleParams = z.infer<typeof bottleParamsSchema>;
@@ -100,6 +125,18 @@ function curve(a: ProfilePoint, c: ProfilePoint, b: ProfilePoint, steps: number)
 
 /** The outline of a bottle from its parameters: rounded base, body, shoulder, neck and lip. */
 export function bottleFromParams(params: BottleParams): BottleShape {
+  if (params.outline) {
+    return {
+      id: params.id,
+      heightMm: params.heightMm,
+      bodyRadiusMm: params.bodyDiameterMm / 2,
+      labelZone: { ...params.labelZone },
+      profile: [{ r: 0, y: 0 }, ...params.outline, { r: 0, y: params.heightMm }],
+      glassColor: params.glassColor,
+      capsuleColor: params.capsuleColor,
+      capsuleBottomMm: params.capsuleBottomMm,
+    };
+  }
   const body = params.bodyDiameterMm / 2;
   const neck = params.neckDiameterMm / 2;
   const top = params.heightMm;
@@ -134,7 +171,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
 }
 
 /** Radius of the outline at height y (linear between profile points; outer surface). */
-export function radiusAt(bottle: BottleShape, y: number): number {
+export function radiusAt(bottle: Pick<BottleShape, 'profile'>, y: number): number {
   const { profile } = bottle;
   for (let i = 1; i < profile.length; i++) {
     const a = profile[i - 1];

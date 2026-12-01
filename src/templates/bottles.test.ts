@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BOTTLE_ID } from '../model/schema';
 import { bottleFromParams, bottleParamsSchema, radiusAt } from './bottles';
 import bordeaux from './data/bottles/bordeaux-750.json';
+import schlegelParams from './data/bottles/schlegel-750.json';
 import { loadBottles } from './catalog';
 import { ORIGINAL_BORDEAUX_PROFILE } from './testing/bordeauxProfile';
 import { BOTTLES, bottleShape } from './catalog';
@@ -178,5 +179,91 @@ describe('narrow bottles (for example typed in a shop admin)', () => {
     for (const point of bottleFromParams(result.data).profile) {
       expect(point.r).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('a measured outline (from a technical drawing)', () => {
+  const params = {
+    id: 'measured',
+    heightMm: 300,
+    bodyDiameterMm: 76,
+    bodyTopMm: 200,
+    neckDiameterMm: 29,
+    neckBottomMm: 252,
+    shoulderCurve: 0.5,
+    labelZone: { bottomMm: 12, topMm: 196 },
+    capsuleBottomMm: 262,
+    glassColor: '#1f3a24',
+    capsuleColor: '#7b1e3a',
+  };
+  const outline = [
+    { r: 33, y: 0 },
+    { r: 38, y: 6 },
+    { r: 38, y: 200 },
+    { r: 15, y: 250 },
+    { r: 15, y: 299 },
+    { r: 14, y: 300 },
+  ];
+
+  it('is used as the bottle outline, closed at the bottom and top centre', () => {
+    const result = bottleParamsSchema.safeParse({ ...params, outline });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(bottleFromParams(result.data).profile).toEqual([
+      { r: 0, y: 0 },
+      ...outline,
+      { r: 0, y: 300 },
+    ]);
+  });
+
+  it.each([
+    ['not starting at the base', [{ r: 33, y: 2 }, ...outline.slice(1)]],
+    ['not reaching the top', outline.slice(0, -1)],
+    ['going down', [outline[0], { r: 38, y: 210 }, ...outline.slice(2)]],
+    ['too few points', outline.slice(0, 1)],
+    [
+      'not straight where labels go',
+      [outline[0], { r: 38, y: 6 }, { r: 36, y: 100 }, ...outline.slice(2)],
+    ],
+    ['a negative radius', [{ r: -1, y: 0 }, ...outline.slice(1)]],
+  ])('is refused when %s', (_, points) => {
+    expect(bottleParamsSchema.safeParse({ ...params, outline: points }).success).toBe(false);
+  });
+});
+
+describe("Schlegel 750 ml, as in the glass maker's technical drawing", () => {
+  const schlegel = bottleShape('schlegel-750');
+  const diameterAt = (y: number) => 2 * radiusAt(schlegel, y);
+
+  it('has a measured outline', () => {
+    expect('outline' in schlegelParams).toBe(true);
+  });
+
+  it('is 327.5 mm high and 75.5 mm wide', () => {
+    expect(schlegel.heightMm).toBe(327.5);
+    expect(schlegel.bodyRadiusMm * 2).toBe(75.5);
+  });
+
+  it('has the label area of the drawing: 14.5 mm to 129.2 mm above the base', () => {
+    expect(schlegel.labelZone).toEqual({ bottomMm: 14.5, topMm: 129.2 });
+  });
+
+  it('narrows evenly from the body to the neck ring (29.6 mm) below the cap', () => {
+    // Read from the drawing: about 70 mm wide at 170 mm, 45 mm at 210 mm, 31 mm at 265 mm.
+    expect(diameterAt(170)).toBeCloseTo(66.5, -0.5);
+    expect(diameterAt(210)).toBeCloseTo(46, -0.5);
+    expect(diameterAt(268)).toBeCloseTo(30, -0.3);
+    for (let y = 130; y < 272; y += 2) {
+      expect(diameterAt(y + 2), `y = ${String(y)}`).toBeLessThanOrEqual(diameterAt(y) + 0.05);
+    }
+  });
+
+  it('has a rounded base that stands on about 62 mm', () => {
+    expect(diameterAt(0)).toBeGreaterThan(60);
+    expect(diameterAt(0)).toBeLessThan(68);
+  });
+
+  it('has its capsule (screw cap) from the neck ring up', () => {
+    expect(schlegel.capsuleBottomMm).toBeCloseTo(273, 0);
   });
 });
