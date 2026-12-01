@@ -7,6 +7,8 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
     {
       language: undefined,
       bottleId: undefined,
+      glassColor: undefined,
+      capsuleColor: undefined,
       productJson: null,
       labelOption: undefined,
       labelValue: undefined,
@@ -55,6 +57,49 @@ describe("parseEmbedConfig: the product's bottle (a built-in bottle chosen in th
     const warning = config.warnings.join('\n');
     expect(warning).toContain('"Schlegel"');
     for (const bottle of BOTTLES) expect(warning).toContain(bottle.id);
+  });
+});
+
+describe("parseEmbedConfig: the bottle's colours (set in the shop's Bottle entry)", () => {
+  const schlegel = bottleShape('schlegel-750');
+
+  it("uses the shop's glass and capsule colours on the built-in shape", () => {
+    const config = parse({
+      bottleId: 'schlegel-750',
+      glassColor: '#1F3A24',
+      capsuleColor: '#c8a13a',
+    });
+    expect(config.bottle?.glassColor).toBe('#1f3a24');
+    expect(config.bottle?.capsuleColor).toBe('#c8a13a');
+    expect(config.bottle?.profile).toEqual(schlegel.profile);
+    expect(config.warnings).toEqual([]);
+  });
+
+  it('keeps the built-in colour for a colour that is not set, without a warning', () => {
+    for (const glassColor of [undefined, '', '  ']) {
+      const config = parse({ bottleId: 'schlegel-750', glassColor, capsuleColor: '#c8a13a' });
+      expect(config.bottle?.glassColor).toBe(schlegel.glassColor);
+      expect(config.bottle?.capsuleColor).toBe('#c8a13a');
+      expect(config.warnings).toEqual([]);
+    }
+  });
+
+  it('keeps the built-in colour for an invalid one, and says which', () => {
+    const config = parse({
+      bottleId: 'schlegel-750',
+      glassColor: 'green',
+      capsuleColor: 'url(x)',
+    });
+    expect(config.bottle?.glassColor).toBe(schlegel.glassColor);
+    expect(config.bottle?.capsuleColor).toBe(schlegel.capsuleColor);
+    const warning = config.warnings.join('\n');
+    expect(warning).toContain('glass colour');
+    expect(warning).toContain('capsule colour');
+  });
+
+  it('does not change the built-in bottle itself', () => {
+    parse({ bottleId: 'schlegel-750', glassColor: '#000000' });
+    expect(bottleShape('schlegel-750').glassColor).toBe(schlegel.glassColor);
   });
 });
 

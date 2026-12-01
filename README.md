@@ -74,6 +74,8 @@ The shop's product page needs one element, directly below the theme's variant pi
   data-label-value="Personalised label"
   data-original-value="Original label"
   data-bottle="schlegel-750"
+  data-glass-color="#3d4019"
+  data-capsule-color="#ecebe7"
 >
   <script type="application/json" data-product>
     { "options": ["Label"], "variants": [{ "id": 101, "options": ["Original label"] }, …] }
@@ -84,17 +86,21 @@ The shop's product page needs one element, directly below the theme's variant pi
 
 - `data-language`: the shop's language (`de`, `de-DE`, `en`, …). Other languages fall back to the browser language, then English.
 - `data-label-option`, `data-label-value`, `data-original-value` and the `data-product` script: the product option for the label, its values with and without a personalised label, and the product's options and variants (see "Orders" below). Required: without them, or if they do not fit the product (no such option, or no variant with one of the values), the block shows nothing and logs a console warning.
-- `data-bottle`: **the product's bottle**, one of the app's built-in bottles by its id: `bordeaux-750`, `burgundy-750`, `schlegel-750` or `sparkling-750` (the files in `src/templates/data/bottles/`). It comes from the product's metafield `custom.bottle`, a single line text limited to these preset choices. So the shop shows exactly the bottle of the standalone app, including measured outlines (decided by the project owner on 2026-12-01; until then the shop typed its bottles into a `bottle` metaobject). A new bottle is added to the app, ideally from the glass maker's technical drawing. The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an unknown id, the app uses the standard bottle and logs a console warning that lists the valid ids.
+- `data-bottle`: **the product's bottle**, one of the app's built-in bottles by its id: `bordeaux-750`, `burgundy-750`, `schlegel-750` or `sparkling-750` (the files in `src/templates/data/bottles/`). It comes from the shop's **Bottle** entry that the product's metafield `custom.bottle` links to: its field `shape`, a single line text limited to these preset choices. So the shop shows exactly the bottle of the standalone app, including measured outlines (decided by the project owner on 2026-12-01; until then the shop typed its bottles into a `bottle` metaobject). A new bottle is added to the app, ideally from the glass maker's technical drawing. The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an unknown id, the app uses the standard bottle and logs a console warning that lists the valid ids.
+- `data-glass-color`, `data-capsule-color` (optional): the bottle's colours as `#rrggbb`, from the same Bottle entry, so one shape serves products in several colours (decided by the project owner on 2026-12-01). The shape always stays the built-in one. An empty colour keeps the built-in colour; an invalid one too, with a console warning.
 
 In a theme app extension, the block's Liquid writes this from the product and its metafields. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
 
 ```liquid
+{%- assign bottle = product.metafields.custom.bottle.value -%}
 <div data-wine-label-designer
      data-language="{{ request.locale.iso_code }}"
      data-label-option="{{ block.settings.label_option }}"
      data-label-value="{{ block.settings.label_value }}"
      data-original-value="{{ block.settings.original_value }}"
-     data-bottle="{{ product.metafields.custom.bottle.value | escape }}">
+     data-bottle="{{ bottle.shape.value | escape }}"
+     data-glass-color="{{ bottle.glass_color.value | escape }}"
+     data-capsule-color="{{ bottle.capsule_color.value | escape }}">
   <script type="application/json" data-product>
     {"options": {{ product.options | json }}, "variants": [{%- for v in product.variants -%}
       {"id": {{ v.id }}, "options": {{ v.options | json }}}{%- unless forloop.last -%},{%- endunless -%}

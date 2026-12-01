@@ -1,6 +1,6 @@
 // Entry of the embedded build (vite.embed.config.ts), for a shop's product page such as
 // Shopify's. The page has an element with the attribute data-wine-label-designer (with the
-// shop language, the id of the product's built-in bottle, the label option and a JSON script
+// shop language, the id of the product's built-in bottle and its colours, the label option and a JSON script
 // with the product's variants, see config.ts), and loads wine-label-designer.js as a module script.
 // The element shows "Design label" (or "Edit label"); the designer opens in a popup, also when
 // the shopper picks the personalised label in the theme's picker (LabelOption.tsx). The app
@@ -30,6 +30,8 @@ function mount(host: HTMLElement): void {
     {
       language: host.dataset.language,
       bottleId: host.dataset.bottle,
+      glassColor: host.dataset.glassColor,
+      capsuleColor: host.dataset.capsuleColor,
       productJson: host.querySelector('script[data-product]')?.textContent ?? null,
       labelOption: host.dataset.labelOption,
       labelValue: host.dataset.labelValue,
