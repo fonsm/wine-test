@@ -334,15 +334,20 @@ describe("Sparkling 750 ml, as in the glass maker's technical drawing (Sangina S
   });
 });
 
-describe('Champagne 750 ml, traced from a straight side photo of a champagne bottle', () => {
+describe("Champagne 750 ml, as in the glass maker's technical drawing (Saverglass Champenoise Standard)", () => {
   const champagne = bottleShape('champagne-750');
   const diameterAt = (y: number) => 2 * radiusAt(champagne, y);
 
-  it('has a measured outline, 85 mm wide and about 315 mm high with the foil', () => {
+  it('has a measured outline: 88.4 mm wide, 300 mm of glass and the cork about 25 mm above', () => {
     expect('outline' in champagneParams).toBe(true);
-    expect(champagne.bodyRadiusMm * 2).toBe(85);
-    expect(champagne.heightMm).toBeGreaterThan(305);
-    expect(champagne.heightMm).toBeLessThan(320);
+    expect(champagne.bodyRadiusMm * 2).toBe(88.4);
+    expect(champagne.heightMm - 300).toBeGreaterThan(18);
+    expect(champagne.heightMm - 300).toBeLessThan(30);
+  });
+
+  it('stands on 73 mm, and has the 29 mm neck under the rim', () => {
+    expect(diameterAt(0)).toBeCloseTo(73, -0.3);
+    expect(diameterAt(270)).toBeCloseTo(29.5, -0.3);
   });
 
   it('narrows in one long cone from the body up to the cork, unlike the Sekt bottle', () => {
