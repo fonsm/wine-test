@@ -52,6 +52,11 @@ export const bottleParamsSchema = z
      */
     glassGlow: z.enum(['pale', 'deep']).optional(),
     /**
+     * Optional: a collar label (neck band), a plain paper band of this height and colour just
+     * below the capsule, as on Champagne. Shown in the preview only; not part of the label.
+     */
+    collar: z.strictObject({ heightMm: length, color }).optional(),
+    /**
      * Optional: the measured outline (for example from the glass maker's technical drawing),
      * from the edge of the base (y 0) to the top, going upwards. It replaces the outline built
      * from the parameters above; they still describe the bottle (body width, label zone,
@@ -121,6 +126,7 @@ export interface BottleShape {
   capsuleBottomMm: number;
   capsuleFinish: 'satin' | 'foil';
   glassGlow: 'pale' | 'deep';
+  collar: { heightMm: number; color: string } | null;
 }
 
 /** Points of a quadratic Bézier curve from a to b with control point c, without a. */
@@ -149,6 +155,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
       capsuleBottomMm: params.capsuleBottomMm,
       capsuleFinish: params.capsuleFinish ?? 'satin',
       glassGlow: params.glassGlow ?? 'pale',
+      collar: params.collar ? { ...params.collar } : null,
     };
   }
   const body = params.bodyDiameterMm / 2;
@@ -183,6 +190,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
     capsuleBottomMm: params.capsuleBottomMm,
     capsuleFinish: params.capsuleFinish ?? 'satin',
     glassGlow: params.glassGlow ?? 'pale',
+    collar: params.collar ? { ...params.collar } : null,
   };
 }
 

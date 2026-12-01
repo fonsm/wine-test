@@ -180,6 +180,21 @@ describe('createBottleScene', () => {
     expect(saturation('champagne-750')).toBeGreaterThan(saturation('schlegel-750') + 0.15);
   });
 
+  it('a collar label is a matt paper band around the bottle, just below and over the capsule', () => {
+    const champagne = bottleShape('champagne-750');
+    const view = createBottleScene(champagne, { loadTexture: () => new Texture() });
+    const collar = view.collar;
+    if (!collar || !champagne.collar) throw new Error('no collar');
+    expect(collar.material.color.getHexString()).toBe(champagne.collar.color.slice(1));
+    expect(collar.material.metalness).toBe(0);
+    collar.geometry.computeBoundingBox();
+    const box = collar.geometry.boundingBox;
+    expect(box?.max.y).toBeGreaterThan(champagne.capsuleBottomMm);
+    expect(box?.min.y).toBeCloseTo(champagne.capsuleBottomMm - champagne.collar.heightMm, 1);
+    expect(view.meshes).toContain(collar);
+    expect(createBottleScene(bottleShape('schlegel-750')).collar).toBeNull();
+  });
+
   it('the capsule shows its own colour in the dark studio, not mostly reflections', () => {
     const capsule = createBottleScene(bottle).meshes[1]?.material;
     expect(capsule?.metalness).toBeLessThan(0.5);

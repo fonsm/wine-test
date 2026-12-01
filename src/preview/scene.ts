@@ -85,6 +85,10 @@ const CAPSULE_FINISH = {
   foil: { roughness: 0.3, metalness: 0.85 },
 } as const;
 
+/** The collar label covers the capsule's lower edge by this much, and stands this far off the glass. */
+const COLLAR_OVER_CAPSULE_MM = 1.5;
+const COLLAR_GAP_MM = CAPSULE_THICKNESS_MM + 0.3;
+
 /** How much of the room reflection the paper label shows (glass and capsule show all). */
 const LABEL_REFLECTION = 0.5;
 
@@ -94,6 +98,8 @@ export interface BottleScene {
   scene: Scene;
   glass: BottleMesh;
   label: BottleMesh;
+  /** The collar label (neck band), if the bottle has one. */
+  collar: BottleMesh | null;
   /** All meshes (glass, capsule, label). Each owns its geometry and material. */
   meshes: readonly BottleMesh[];
   /** Shows a newly drawn label. Cheap when only the content changed. */
@@ -202,7 +208,26 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   const sun = new DirectionalLight('#ffffff', 1.7);
   // From the front left, so the label darkens towards the right side like on a real bottle.
   sun.position.set(-600, 450, 350);
+  // The collar label: matt paper over the capsule's lower edge, following the bottle's cone.
+  let collar: BottleMesh | null = null;
+  if (bottle.collar) {
+    const top = bottle.capsuleBottomMm + COLLAR_OVER_CAPSULE_MM;
+    const bottom = bottle.capsuleBottomMm - bottle.collar.heightMm;
+    const band = splitAt(splitAt(bottle.profile, top).below, bottom).above.map((point) => ({
+      r: point.r + COLLAR_GAP_MM,
+      y: point.y,
+    }));
+    const paper = new MeshStandardMaterial({
+      color: bottle.collar.color,
+      roughness: 0.6,
+      metalness: 0,
+      envMapIntensity: LABEL_REFLECTION,
+    });
+    collar = new Mesh(lathe(band), paper);
+  }
+
   scene.add(glass, ...capsules, label, sky, sun);
+  if (collar) scene.add(collar);
 
   let texture: CanvasTexture | null = null;
   let shownSize: LabelSize | null = null;
@@ -222,11 +247,12 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     labelMaterial.needsUpdate = true;
   }
 
-  const meshes = [glass, ...capsules, label];
+  const meshes = [glass, ...capsules, label, ...(collar ? [collar] : [])];
   return {
     scene,
     glass,
     label,
+    collar,
     meshes,
     labelTexture: () => texture,
     setEnvironment(environment) {
