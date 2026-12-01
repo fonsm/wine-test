@@ -684,6 +684,84 @@ test.describe('personalised label in a popup', () => {
     ).toBe(0);
   });
 
+  test('while the PDF is being made, the focus stays on "Save label", which says it is busy', async ({
+    page,
+  }) => {
+    await openShop(page);
+    let pdfRequests = 0;
+    await page.route(`${CDN}${ASSETS}wld-exportPdf-*.js`, async (route) => {
+      pdfRequests += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    await openPopup(page);
+    await makeLabel(page);
+    const save = popup(page).getByRole('button', { name: de('export:label.save') });
+    await save.focus();
+    await page.keyboard.press('Enter');
+    await expect(popup(page).getByTestId('save-label-status')).toHaveText(
+      de('export:label.saving'),
+    );
+    await expect(save).toBeFocused();
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    // Pressing it again does not start a second save.
+    await page.keyboard.press('Enter');
+    await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+    expect(pdfRequests).toBe(1);
+    await expect(editButton(page)).toBeVisible();
+  });
+
+  test('Escape on the label canvas deselects; elsewhere it closes the popup', async ({ page }) => {
+    await openShop(page);
+    await openPopup(page);
+    await makeLabel(page);
+    const canvas = popup(page).getByRole('application', { name: de('editor:canvasLabel') });
+    const deleteButton = popup(page).getByRole('button', { name: de('editor:delete') });
+    await canvas.focus();
+    await expect(deleteButton).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeVisible();
+    await expect(deleteButton).toBeDisabled();
+
+    // With an element selected and the focus on a button: Escape closes the popup.
+    await popup(page)
+      .getByRole('list', { name: de('editor:layers') })
+      .getByRole('button', { name: USER_TEXT })
+      .click();
+    await expect(deleteButton).toBeEnabled();
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .focus();
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+  });
+
+  test('Escape closes the popup while the PDF is still being made, and cancels the save', async ({
+    page,
+  }) => {
+    await openShop(page);
+    await page.route(`${CDN}${ASSETS}wld-exportPdf-*.js`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fallback();
+    });
+    await openPopup(page);
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await expect(popup(page).getByTestId('save-label-status')).toHaveText(
+      de('export:label.saving'),
+    );
+    await page.keyboard.press('Escape');
+    await expect(popup(page)).toBeHidden();
+    await expect(radio(page, 'Original label')).toBeChecked();
+
+    // Well after the PDF would have been ready: still nothing saved.
+    await page.waitForTimeout(3000);
+    await expect(designButton(page)).toBeVisible();
+    await expect(editButton(page)).toHaveCount(0);
+  });
+
   test('a theme that resets its form after adding still sends the PDF the next time', async ({
     page,
   }) => {

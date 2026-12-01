@@ -77,6 +77,9 @@ export function Editor({
     });
   }
 
+  const onCanvas = (target: EventTarget) =>
+    target instanceof Element && target.closest('.label-canvas') !== null;
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (isFormField(event.target)) return;
     const command = event.ctrlKey || event.metaKey;
@@ -88,7 +91,9 @@ export function Editor({
       dispatch({ type: 'redo' });
     } else if (selected && (event.key === 'Delete' || event.key === 'Backspace')) {
       dispatch({ type: 'delete', id: selected.id });
-    } else if (selected && event.key === 'Escape') {
+    } else if (selected && event.key === 'Escape' && onCanvas(event.target)) {
+      // Only on the canvas, where the selection is worked with. Elsewhere Escape is left to the
+      // page, for example to close the shop's popup.
       dispatch({ type: 'select', id: null });
     } else if (selected && !command && event.key in ARROWS) {
       const [dx, dy] = ARROWS[event.key] ?? [0, 0];
