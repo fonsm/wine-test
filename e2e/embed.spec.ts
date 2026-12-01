@@ -750,6 +750,117 @@ test.describe('personalised label in a popup', () => {
     expect(posts[1]?.names).toEqual(['id', 'quantity', 'properties[Label PDF]']);
   });
 
+  test('after the first save, keyboard focus is on "Edit label"', async ({ page }) => {
+    await openShop(page);
+    await designButton(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(popup(page)).toBeVisible();
+    await makeLabel(page);
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+    await expect(editButton(page)).toBeFocused();
+  });
+
+  test("the block's text follows the theme's text color, also on a dark theme", async ({
+    page,
+  }) => {
+    await openShop(page);
+    await page.evaluate(() => {
+      document.body.style.background = 'rgb(20, 20, 20)';
+      document.body.style.color = 'rgb(240, 240, 240)';
+    });
+    await expect(blockNotice(page)).toHaveCSS('color', 'rgb(240, 240, 240)');
+  });
+
+  test('a focused field in the popup is never hidden under its sticky header or Save bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openShop(page);
+    await designButton(page).click();
+    await makeLabel(page);
+    const covered: string[] = [];
+    for (let step = 0; step < 60; step += 1) {
+      await page.keyboard.press('Tab');
+      const problem = await page.evaluate(() => {
+        let active: Element | null = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        const dialog = active?.closest('dialog');
+        if (!active || !dialog || active === dialog) return null;
+        const header = dialog.querySelector('.label-dialog-header');
+        const bar = dialog.querySelector('.save-label-panel');
+        if (header?.contains(active) || bar?.contains(active)) return null;
+        const box = active.getBoundingClientRect();
+        if (box.height === 0) return null;
+        // Covered: part of the field lies under the header or the bar.
+        const overlaps = (part: Element | null | undefined) => {
+          if (!part) return false;
+          const cover = part.getBoundingClientRect();
+          return box.bottom > cover.top + 1 && box.top < cover.bottom - 1;
+        };
+        return overlaps(header) || overlaps(bar)
+          ? `${active.tagName} ${active.getAttribute('aria-label') ?? active.textContent}`
+          : null;
+      });
+      if (problem) covered.push(problem);
+    }
+    expect(covered).toEqual([]);
+  });
+
+  test('a theme form with novalidate is still refused without a label', async ({ page }) => {
+    const posts = cartPosts(page);
+    await openShop(page);
+    await page.locator('#product-form-main').evaluate((form: HTMLFormElement) => {
+      form.noValidate = true;
+    });
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.checked = true;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(price(page)).toHaveText('17,00 €');
+    await themeAdd(page).click();
+    await expect(page.getByRole('alert')).toHaveText(de('export:label.required'));
+    await page.waitForTimeout(300);
+    expect(posts).toEqual([]);
+  });
+
+  test('a theme script clicking the picker does not open the popup', async ({ page }) => {
+    await openShop(page);
+    await expect(designButton(page)).toBeVisible();
+    // For example a theme that restores the variant from the address.
+    await radio(page, 'Personalised label').evaluate((input: HTMLInputElement) => {
+      input.click();
+    });
+    await expect(price(page)).toHaveText('17,00 €');
+    await page.waitForTimeout(500);
+    await expect(popup(page)).toBeHidden();
+  });
+
+  test("another product's picker with the same values does not open this designer", async ({
+    page,
+  }) => {
+    await openShop(page);
+    await expect(designButton(page)).toBeVisible();
+    // A quick-add card of another wine, with its own label picker.
+    await page.evaluate(() => {
+      const card = document.createElement('section');
+      card.innerHTML =
+        '<fieldset><legend>Other wine</legend>' +
+        '<label><input type="radio" name="other-label" value="Original label" checked> Original label</label>' +
+        '<label><input type="radio" name="other-label" value="Personalised label"> Personalised label</label>' +
+        '</fieldset>' +
+        '<form id="quick-add-picker" action="/cart/add" method="post">' +
+        '<input type="hidden" name="id" value="999"><button type="submit">Add</button></form>';
+      document.body.append(card);
+    });
+    await page.locator('input[name="other-label"][value="Personalised label"]').check();
+    await page.waitForTimeout(500);
+    await expect(popup(page)).toBeHidden();
+    await expect(page.locator('#product-form-main input[name="id"]')).toHaveValue('101');
+  });
+
   test('the popup fills a phone screen and has no accessibility problems', async ({ page }) => {
     for (const size of [
       { width: 1280, height: 900 },

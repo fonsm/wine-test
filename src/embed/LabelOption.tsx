@@ -34,6 +34,9 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   // Counts the popup's openings and closings. A save that finishes after the popup was closed
   // (the PDF takes a moment) belongs to an earlier opening and is dropped: closing cancels it.
   const currentOpening = useRef(0);
+  const editButton = useRef<HTMLButtonElement>(null);
+  // Set by a save: "Design label", which had the focus, is gone once the label is saved.
+  const focusEdit = useRef(false);
 
   function open() {
     setOpened(true);
@@ -64,6 +67,42 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
 
   const labelReady = state.personalised && state.saved;
 
+  // The sticky header's and "Save label" bar's heights, for the popup's scroll padding.
+  useEffect(() => {
+    const popup = dialog.current;
+    if (!opened || !popup) return;
+    const measure = () => {
+      for (const [selector, property] of [
+        ['.label-dialog-header', '--label-dialog-header-height'],
+        ['.save-label-panel', '--label-dialog-save-height'],
+      ] as const) {
+        const height = popup.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+        popup.style.setProperty(property, `${String(Math.ceil(height))}px`);
+      }
+    };
+    const resized = new ResizeObserver(measure);
+    const watch = () => {
+      resized.disconnect();
+      for (const part of popup.querySelectorAll('.label-dialog-header, .save-label-panel')) {
+        resized.observe(part);
+      }
+      measure();
+    };
+    // The "Save label" bar appears once the app's lazy parts have loaded.
+    const added = new MutationObserver(watch);
+    added.observe(popup, { childList: true, subtree: true });
+    watch();
+    return () => {
+      added.disconnect();
+      resized.disconnect();
+    };
+  }, [opened]);
+
+  useEffect(() => {
+    if (labelReady && focusEdit.current) editButton.current?.focus();
+    focusEdit.current = false;
+  }, [labelReady]);
+
   function design() {
     open();
     themeForm.choose('personalised');
@@ -79,6 +118,8 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
   }
 
   function save(pdf: Uint8Array, design: Design) {
+    // Only the first save: later, "Edit label" opened the popup and gets the focus back.
+    focusEdit.current = !themeForm.state().saved;
     setSaved(design);
     themeForm.setPdf(pdf);
     themeForm.choose('personalised');
@@ -101,7 +142,7 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
             <p className="label-option-saved" role="status">
               {t('export:label.saved')}
             </p>
-            <button type="button" className="label-option-button" onClick={open}>
+            <button ref={editButton} type="button" className="label-option-button" onClick={open}>
               {t('export:label.edit')}
             </button>
           </div>

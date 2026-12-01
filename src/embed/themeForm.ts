@@ -22,6 +22,11 @@ export const UPLOAD_FILE_NAME = 'wine-label.pdf';
 const FIELD_ATTRIBUTE = 'data-wld-label-pdf';
 /** Themes update the form after a picker change, some only after loading the new variant. */
 const RESYNC_DELAYS_MS = [0, 100, 500, 1500];
+/**
+ * A picker change counts as the shopper's own only this soon after their click, tap or key.
+ * A theme script that clicks the picker later (say, to restore the variant) opens nothing.
+ */
+const USER_INPUT_WINDOW_MS = 1000;
 
 export interface ThemeFormState {
   /** The product form's variant is one with a personalised label. */
@@ -31,6 +36,14 @@ export interface ThemeFormState {
 }
 
 const CART_ADD_PATH = /\/cart\/add\/?$/;
+
+function isCartForm(form: HTMLFormElement): boolean {
+  try {
+    return CART_ADD_PATH.test(new URL(form.action, form.ownerDocument.baseURI).pathname);
+  } catch {
+    return false;
+  }
+}
 
 function variantOf(form: HTMLFormElement): string {
   const field = form.elements.namedItem('id');
@@ -54,6 +67,8 @@ export class ThemeForm {
   private readonly refusedListeners = new Set<() => void>();
   private readonly pickedListeners = new Set<(choice: LabelChoice) => void>();
   private timers: ReturnType<typeof setTimeout>[] = [];
+  /** When the shopper last clicked, tapped or pressed a key (event time stamp). */
+  private lastUserInput = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly doc: Document,
@@ -94,6 +109,19 @@ export class ThemeForm {
     const sync = () => {
       this.sync();
     };
+    const userInput = (event: Event) => {
+      if (event.isTrusted) this.lastUserInput = event.timeStamp;
+    };
+    // Some themes send the form without the browser's check (novalidate): refuse it here.
+    const submitted = (event: SubmitEvent) => {
+      this.sync();
+      const { target } = event;
+      if (!(target instanceof HTMLFormElement) || !this.forms().includes(target)) return;
+      if (this.pdf || !isPersonalised(this.config, variantOf(target))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      for (const listener of this.refusedListeners) listener();
+    };
     const later = () => {
       this.syncSoon();
     };
@@ -103,7 +131,9 @@ export class ThemeForm {
     };
     // Capture: before the browser checks the form for a click on its submit button.
     this.doc.addEventListener('click', sync, true);
-    this.doc.addEventListener('submit', sync, true);
+    this.doc.addEventListener('submit', submitted, true);
+    this.doc.addEventListener('pointerdown', userInput, true);
+    this.doc.addEventListener('keydown', userInput, true);
     this.doc.addEventListener('change', changed, true);
     // A form reset empties the file field; it happens after this event, so sync a moment later.
     this.doc.addEventListener('reset', later, true);
@@ -112,7 +142,9 @@ export class ThemeForm {
     this.sync();
     return () => {
       this.doc.removeEventListener('click', sync, true);
-      this.doc.removeEventListener('submit', sync, true);
+      this.doc.removeEventListener('submit', submitted, true);
+      this.doc.removeEventListener('pointerdown', userInput, true);
+      this.doc.removeEventListener('keydown', userInput, true);
       this.doc.removeEventListener('change', changed, true);
       this.doc.removeEventListener('reset', later, true);
       observer.disconnect();
@@ -136,7 +168,8 @@ export class ThemeForm {
 
   private picked(event: Event): void {
     const { target } = event;
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || event.timeStamp - this.lastUserInput > USER_INPUT_WINDOW_MS) return;
+    if (!(target instanceof Element) || !this.isOurPicker(target)) return;
     let value: string | null = null;
     if (target instanceof HTMLInputElement && target.type === 'radio' && target.checked) {
       value = target.value;
@@ -150,6 +183,19 @@ export class ThemeForm {
           ? 'original'
           : null;
     if (choice) for (const listener of this.pickedListeners) listener(choice);
+  }
+
+  /**
+   * A picker of this product, not of another one on the page (a quick-add card, say): the
+   * nearest part of the page around it that holds a cart form holds one of this product's.
+   */
+  private isOurPicker(picker: Element): boolean {
+    const ours = this.forms();
+    for (let part = picker.parentElement; part; part = part.parentElement) {
+      const cartForms = [...part.querySelectorAll('form')].filter((form) => isCartForm(form));
+      if (cartForms.length > 0) return cartForms.some((form) => ours.includes(form));
+    }
+    return false;
   }
 
   /** Called when the browser refused a form because the label is missing. */
@@ -174,10 +220,11 @@ export class ThemeForm {
     const value =
       choice === 'personalised' ? this.config.personalisedValue : this.config.originalValue;
     const radio = [...this.doc.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
-      (input) => input.value === value,
+      (input) => input.value === value && this.isOurPicker(input),
     );
-    const select = [...this.doc.querySelectorAll('select')].find((element) =>
-      [...element.options].some((option) => option.value === value),
+    const select = [...this.doc.querySelectorAll('select')].find(
+      (element) =>
+        [...element.options].some((option) => option.value === value) && this.isOurPicker(element),
     );
     if (radio) {
       if (!radio.checked) radio.click();

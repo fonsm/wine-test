@@ -2,9 +2,12 @@
    here: embedded, they turn into container queries on the app's own width (shadowCss.ts),
    but the popup is sized by the window. */
 
-/* The block sits in the theme's product column: no page background of its own. */
+/* The block sits in the theme's product column: no page background of its own, so its text
+   takes the theme's text color too (readable on light and dark themes). Its buttons keep the
+   app's own colors. */
 .wld-root.label-option-root {
   background: transparent;
+  color: inherit;
 }
 
 .label-option {
@@ -19,8 +22,12 @@
 }
 
 .label-option-notice {
-  color: var(--color-muted);
   font-size: 0.875rem;
+}
+
+.label-option-root .bottle-preview-small .bottle-preview-message,
+.label-option-root .bottle-preview-small .editor-hint {
+  color: inherit;
 }
 
 .label-option-saved {
@@ -86,6 +93,10 @@
   color: var(--color-text);
   overflow: auto;
   overscroll-behavior: contain;
+  /* A field reached with Tab scrolls into view clear of the sticky header and "Save label" bar
+     (their heights are measured in LabelOption.tsx). */
+  scroll-padding-top: calc(var(--label-dialog-header-height, 0px) + 8px);
+  scroll-padding-bottom: calc(var(--label-dialog-save-height, 0px) + 8px);
 }
 
 .label-dialog::backdrop {
