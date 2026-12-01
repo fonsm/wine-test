@@ -9,10 +9,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { LabelSize } from '../print/geometry';
 import type { BottleShape } from '../templates/bottles';
 import { createBottleScene, type LabelImage } from './scene';
+import { createStudio } from './studio';
 
 const FIELD_OF_VIEW_DEG = 30;
 /** Space above and below the bottle, as a share of its height. */
@@ -67,10 +67,11 @@ export function createViewer(
     anisotropy: Math.min(renderer.capabilities.getMaxAnisotropy(), MAX_ANISOTROPY),
   });
   const pmrem = new PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.04);
+  // A photo studio, so the glass gets dark edges and bright highlight stripes.
+  const studio = createStudio();
+  const environment = pmrem.fromScene(studio, 0.02);
   view.setEnvironment(environment.texture);
-  room.dispose();
+  studio.dispose();
   pmrem.dispose();
 
   const target = new Vector3(0, bottle.heightMm / 2, 0);

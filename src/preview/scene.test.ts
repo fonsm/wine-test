@@ -1,4 +1,4 @@
-import { CylinderGeometry, LatheGeometry, SRGBColorSpace, Texture } from 'three';
+import { CylinderGeometry, LatheGeometry, SRGBColorSpace, ShaderLib, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bottleShape } from '../templates/catalog';
 import { createBottleScene, type LabelImage } from './scene';
@@ -74,6 +74,25 @@ describe('createBottleScene', () => {
     const texture = view.labelTexture();
     expect(texture?.repeat.x).toBeCloseTo(uv.repeatX, 12);
     expect(texture?.offset.x).toBeCloseTo(uv.offsetX, 12);
+  });
+
+  it('glass glows from the light shining through it, most in the middle', () => {
+    const glass = createBottleScene(bottle).glass.material;
+    expect(glass.emissive.getHex()).not.toBe(0);
+    const shader = {
+      uniforms: {},
+      vertexShader: ShaderLib.physical.vertexShader,
+      fragmentShader: ShaderLib.physical.fragmentShader,
+    };
+    glass.onBeforeCompile(shader as never, {} as never);
+    // The glow follows the viewing angle: full where the glass faces the viewer.
+    const glow = shader.fragmentShader.indexOf('throughGlass');
+    expect(glow).toBeGreaterThan(shader.fragmentShader.indexOf('#include <emissivemap_fragment>'));
+  });
+
+  it('the capsule shows its own colour in the dark studio, not mostly reflections', () => {
+    const capsule = createBottleScene(bottle).meshes[1]?.material;
+    expect(capsule?.metalness).toBeLessThan(0.5);
   });
 
   it('re-uploads the same texture and keeps the geometry after an edit', () => {
