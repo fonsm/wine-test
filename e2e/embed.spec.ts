@@ -672,6 +672,29 @@ test.describe('personalised label in a popup', () => {
     expect(posts[1]?.body).toContain('%PDF-');
   });
 
+  test('a form that changes to another product or another site loses the PDF', async ({ page }) => {
+    await openShop(page);
+    await saveLabel(page);
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[name="properties[Label PDF]"]`)).toHaveCount(1);
+    }
+
+    // The theme reuses its forms: the sticky bar now adds another product, and the main form
+    // sends to another site. Neither may keep the label.
+    await page.evaluate(() => {
+      const sticky = document.querySelector<HTMLFormElement>('#product-form-sticky');
+      const main = document.querySelector<HTMLFormElement>('#product-form-main');
+      if (!sticky || !main) throw new Error('forms missing');
+      (sticky.elements.namedItem('id') as HTMLInputElement).value = '999';
+      main.action = 'https://other-site.example/cart/add';
+      // Any later sync (a click, a page change) must clean up.
+      document.body.append(document.createElement('div'));
+    });
+    for (const form of ['#product-form-main', '#product-form-sticky']) {
+      await expect(page.locator(`${form} input[type="file"]`)).toHaveCount(0);
+    }
+  });
+
   test('the original label is sent without the PDF; back to personalised, the label is kept', async ({
     page,
   }) => {

@@ -206,7 +206,13 @@ export class ThemeForm {
 
   /** Puts the app's field into every product form, in the state its variant needs. */
   sync(): void {
-    for (const form of this.forms()) {
+    const forms = this.forms();
+    // A form the theme changed to another product or another destination loses the app's field
+    // first, so the label is never sent with it.
+    for (const field of this.doc.querySelectorAll<HTMLInputElement>(`input[${FIELD_ATTRIBUTE}]`)) {
+      if (!field.form || !forms.includes(field.form)) field.remove();
+    }
+    for (const form of forms) {
       const field = this.fieldIn(form);
       if (isPersonalised(this.config, variantOf(form))) {
         field.disabled = false;
