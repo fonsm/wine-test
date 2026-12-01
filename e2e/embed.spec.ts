@@ -4,7 +4,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
-import { IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
+import { serializeDesign } from '../src/model/serialize';
+import { sampleDesign } from '../src/model/testing/fixtures';
+import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
 import { privacyProblems, recordRequests, type AllowedSource } from './privacy';
 
 const SHOP = 'https://wine-shop.example';
@@ -26,7 +28,10 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
-async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> {
+async function openShop(
+  page: Page,
+  { withoutBottle = false } = {},
+): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
     const request = route.request();
@@ -62,6 +67,16 @@ async function openShop(page: Page): Promise<ReturnType<typeof recordRequests>> 
   await page.route('https://theme-fonts.example/**', (route) =>
     route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } }),
   );
+  if (withoutBottle) {
+    // A product without its bottle metafield: the block outputs null. The page is parsed by
+    // then ("interactive"), and the app's module script has not run yet.
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        const bottle = document.querySelector('[data-bottle]');
+        if (document.readyState === 'interactive' && bottle) bottle.textContent = 'null';
+      });
+    });
+  }
   await page.goto(`${SHOP}${PRODUCT_PATH}`);
   return recorder;
 }
@@ -113,6 +128,22 @@ test("runs in the shop page in the shop's language, with the product's bottle", 
   await expect(radio(page, 'Personalised label')).toBeChecked();
   await expect(page.getByRole('button', { name: 'Deutsch (DE)' })).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+});
+
+test('opening a design file for another bottle keeps the standard bottle', async ({ page }) => {
+  // Without the product's bottle, the standard bottle is used; the shopper cannot change it.
+  await openShop(page, { withoutBottle: true });
+  await openPopup(page);
+  const preview = page.getByTestId('bottle-preview');
+  await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
+
+  // A design saved in the standalone app, for another bottle.
+  const design = { ...sampleDesign(), bottleId: 'schlegel-750' };
+  await chooseFile(page, DESIGN_INPUT, 'design.json', 'application/json', {
+    text: serializeDesign(design),
+  });
+  await expect(page.getByTestId('design-file-status')).toBeVisible();
+  await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
 });
 
 test("the shop theme's CSS does not change the app", async ({ page }) => {

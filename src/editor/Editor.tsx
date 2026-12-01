@@ -217,7 +217,11 @@ export function Editor({
         <DesignFileControls
           design={design}
           onLoad={(loaded) => {
-            dispatch({ type: 'load', design: loaded });
+            // A fixed bottle (the shop's product) stays, whatever bottle the file was made for.
+            dispatch({
+              type: 'load',
+              design: fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded,
+            });
           }}
         />
       </div>
