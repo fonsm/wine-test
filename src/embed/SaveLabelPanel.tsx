@@ -31,6 +31,7 @@ export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSa
   const [status, setStatus] = useState<'idle' | 'working' | 'error'>('idle');
 
   async function run() {
+    if (status === 'working') return;
     setStatus('working');
     const done = save.start();
     try {
@@ -54,7 +55,9 @@ export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSa
           type="button"
           className="export-primary"
           aria-describedby={noticeId}
-          disabled={status === 'working'}
+          // Not `disabled`: a disabled button loses the focus, and keyboard and screen reader
+          // users would be thrown out of the popup while the PDF is made.
+          aria-disabled={status === 'working'}
           onClick={() => void run()}
         >
           {t('export:label.save')}
