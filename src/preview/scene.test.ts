@@ -90,6 +90,12 @@ describe('createBottleScene', () => {
     expect(glow).toBeGreaterThan(shader.fragmentShader.indexOf('#include <emissivemap_fragment>'));
   });
 
+  it('a metal foil capsule is shiny metal', () => {
+    const foil = createBottleScene(bottleShape('sparkling-750')).meshes[1]?.material;
+    expect(foil?.metalness).toBeGreaterThan(0.7);
+    expect(foil?.roughness).toBeLessThan(0.4);
+  });
+
   it('the capsule shows its own colour in the dark studio, not mostly reflections', () => {
     const capsule = createBottleScene(bottle).meshes[1]?.material;
     expect(capsule?.metalness).toBeLessThan(0.5);

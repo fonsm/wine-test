@@ -61,6 +61,12 @@ function glassMaterial(color: string): MeshPhysicalMaterial {
   return material;
 }
 
+/** Satin: a painted screw cap or matte capsule. Foil: shiny metal, as on sparkling wine. */
+const CAPSULE_FINISH = {
+  satin: { roughness: 0.5, metalness: 0.15 },
+  foil: { roughness: 0.3, metalness: 0.85 },
+} as const;
+
 /** How much of the room reflection the paper label shows (glass and capsule show all). */
 const LABEL_REFLECTION = 0.5;
 
@@ -108,7 +114,10 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   if (lastCapsulePoint) lastCapsulePoint.y += CAPSULE_THICKNESS_MM;
   const capsule = new Mesh(
     lathe(capsuleProfile),
-    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.5, metalness: 0.15 }),
+    new MeshStandardMaterial({
+      color: bottle.capsuleColor,
+      ...CAPSULE_FINISH[bottle.capsuleFinish],
+    }),
   );
 
   // Less room reflection than the glass, so the paper shows light and shade across the curve.

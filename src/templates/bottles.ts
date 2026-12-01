@@ -42,6 +42,11 @@ export const bottleParamsSchema = z
     glassColor: color,
     capsuleColor: color,
     /**
+     * Optional: "foil" for a shiny metal foil (sparkling wine), otherwise "satin" (a painted
+     * screw cap or a matte capsule).
+     */
+    capsuleFinish: z.enum(['satin', 'foil']).optional(),
+    /**
      * Optional: the measured outline (for example from the glass maker's technical drawing),
      * from the edge of the base (y 0) to the top, going upwards. It replaces the outline built
      * from the parameters above; they still describe the bottle (body width, label zone,
@@ -109,6 +114,7 @@ export interface BottleShape {
   glassColor: string;
   capsuleColor: string;
   capsuleBottomMm: number;
+  capsuleFinish: 'satin' | 'foil';
 }
 
 /** Points of a quadratic Bézier curve from a to b with control point c, without a. */
@@ -135,6 +141,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
       glassColor: params.glassColor,
       capsuleColor: params.capsuleColor,
       capsuleBottomMm: params.capsuleBottomMm,
+      capsuleFinish: params.capsuleFinish ?? 'satin',
     };
   }
   const body = params.bodyDiameterMm / 2;
@@ -167,6 +174,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
     glassColor: params.glassColor,
     capsuleColor: params.capsuleColor,
     capsuleBottomMm: params.capsuleBottomMm,
+    capsuleFinish: params.capsuleFinish ?? 'satin',
   };
 }
 

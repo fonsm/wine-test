@@ -3,6 +3,7 @@ import { DEFAULT_BOTTLE_ID } from '../model/schema';
 import { bottleFromParams, bottleParamsSchema, radiusAt } from './bottles';
 import bordeaux from './data/bottles/bordeaux-750.json';
 import schlegelParams from './data/bottles/schlegel-750.json';
+import sparklingParams from './data/bottles/sparkling-750.json';
 import { loadBottles } from './catalog';
 import { ORIGINAL_BORDEAUX_PROFILE } from './testing/bordeauxProfile';
 import { BOTTLES, bottleShape } from './catalog';
@@ -117,6 +118,7 @@ describe('bottleParamsSchema', () => {
     ['a neck reaching into the lip', { ...valid, neckBottomMm: 295 }],
     ['a capsule below the shoulder', { ...valid, capsuleBottomMm: 150 }],
     ['a colour that is not #rrggbb', { ...valid, glassColor: 'green' }],
+    ['an unknown capsule finish', { ...valid, capsuleFinish: 'glitter' }],
     ['a shoulder curve above 1', { ...valid, shoulderCurve: 2 }],
   ])('rejects %s', (_, params) => {
     expect(bottleParamsSchema.safeParse(params).success).toBe(false);
@@ -277,5 +279,55 @@ describe("Schlegel 750 ml, as in the glass maker's technical drawing", () => {
 
   it('has its capsule (screw cap) from the neck ring up', () => {
     expect(schlegel.capsuleBottomMm).toBeCloseTo(273, 0);
+  });
+});
+
+describe("Sparkling 750 ml, as in the glass maker's technical drawing (Sangina S-2)", () => {
+  const sparkling = bottleShape('sparkling-750');
+  const diameterAt = (y: number) => 2 * radiusAt(sparkling, y);
+  /** The glass is 297.6 mm high; the cork and its foil stand above it. */
+  const GLASS_TOP = 297.6;
+
+  it('has a measured outline', () => {
+    expect('outline' in sparklingParams).toBe(true);
+  });
+
+  it('is 83.05 mm wide, with the cork and foil about 18 mm above the 297.6 mm glass', () => {
+    expect(sparkling.bodyRadiusMm * 2).toBe(83.05);
+    expect(sparkling.heightMm - GLASS_TOP).toBeGreaterThan(12);
+    expect(sparkling.heightMm - GLASS_TOP).toBeLessThan(25);
+  });
+
+  it('has the straight body of the drawing as its label area: 18.6 mm to 127.2 mm', () => {
+    expect(sparkling.labelZone).toEqual({ bottomMm: 18.6, topMm: 127.2 });
+  });
+
+  it('stands on 77.6 mm, rounded up into the body', () => {
+    expect(diameterAt(0)).toBeCloseTo(77.6, 0);
+    expect(diameterAt(3)).toBeGreaterThan(80);
+  });
+
+  it('narrows from the body to the 29.8 mm neck, without getting wider on the way', () => {
+    // The drawing: a straight neck from 250.9 mm up to the rim.
+    for (const y of [252, 265, 278]) expect(diameterAt(y)).toBeCloseTo(29.8, -0.3);
+    for (let y = 128; y < 270; y += 2) {
+      expect(diameterAt(y + 2), `y = ${String(y)}`).toBeLessThanOrEqual(diameterAt(y) + 0.05);
+    }
+  });
+
+  it('has a shiny metal foil, unlike the satin capsules of the other bottles', () => {
+    expect(sparkling.capsuleFinish).toBe('foil');
+    expect(bottleShape('schlegel-750').capsuleFinish).toBe('satin');
+  });
+
+  it('has a foil like the photo: from the shoulder up, a wider ring over the rim, a rounded top', () => {
+    expect(sparkling.capsuleBottomMm).toBeGreaterThan(205);
+    expect(sparkling.capsuleBottomMm).toBeLessThan(235);
+    const neck = diameterAt(275);
+    const ring = diameterAt(GLASS_TOP - 8);
+    const cork = diameterAt(GLASS_TOP + 8);
+    expect(ring).toBeGreaterThan(neck + 2);
+    expect(cork).toBeLessThan(ring);
+    expect(diameterAt(sparkling.heightMm - 0.3)).toBeLessThan(cork - 3);
   });
 });
