@@ -108,7 +108,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   if (lastCapsulePoint) lastCapsulePoint.y += CAPSULE_THICKNESS_MM;
   const capsule = new Mesh(
     lathe(capsuleProfile),
-    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.35, metalness: 0.3 }),
+    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.5, metalness: 0.15 }),
   );
 
   // Less room reflection than the glass, so the paper shows light and shade across the curve.

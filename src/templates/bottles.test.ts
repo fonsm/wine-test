@@ -263,6 +263,18 @@ describe("Schlegel 750 ml, as in the glass maker's technical drawing", () => {
     expect(diameterAt(0)).toBeLessThan(68);
   });
 
+  it('has a screw cap shaped like the photo: a narrower rounded top above a wider band', () => {
+    const top = schlegel.heightMm;
+    const skirt = diameterAt(top - 30);
+    const band = diameterAt(top - 12);
+    const topPart = diameterAt(top - 3);
+    expect(band).toBeGreaterThan(skirt + 0.4);
+    expect(topPart).toBeLessThan(skirt - 1);
+    // The top edge is rounded, not a sharp corner.
+    expect(diameterAt(top - 0.5)).toBeLessThan(topPart - 0.5);
+    expect(diameterAt(top - 0.5)).toBeGreaterThan(topPart - 4);
+  });
+
   it('has its capsule (screw cap) from the neck ring up', () => {
     expect(schlegel.capsuleBottomMm).toBeCloseTo(273, 0);
   });
