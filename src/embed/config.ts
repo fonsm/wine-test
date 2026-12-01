@@ -1,25 +1,28 @@
 // Settings the shop page gives the embedded app (Shopify integration, see README):
-//   <div data-wine-label-designer data-language="de">
-//     <script type="application/json" data-bottle>{ …the product's bottle (metaobject)… }</script>
-//   </div>
+//   <div data-wine-label-designer data-language="de" data-bottle="schlegel-750"
+//        data-glass-color="#3d4019" data-capsule-color="#ecebe7"></div>
 // For the personalised label (a variant of the product), also data-label-option="Label",
 // data-label-value="Personalised label", data-original-value="Original label" and
 //     <script type="application/json" data-product>{ "options": […], "variants": […] }</script>
 // Everything is read from the page itself; nothing is fetched. The bottle is chosen on the
 // product in the shop admin, so the app offers no bottle choice (decided by the project owner,
-// 2026-11-30). Its data is typed in the admin, so it is checked like a built-in bottle; without
-// a valid one, the app uses the standard bottle.
+// 2026-11-30). It is one of the app's built-in bottles, named by its id, so the shop shows
+// exactly the bottle of the standalone app (decided by the project owner, 2026-12-01); without
+// a valid one, the app uses the standard bottle. Its glass and capsule colours may come from the
+// shop (its "Bottle" entry), so one shape serves products in several colours.
 import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
-import { bottleFromParams, bottleParamsSchema, type BottleShape } from '../templates/bottles';
-
-const MAX_NAME_LENGTH = 80;
+import type { BottleShape } from '../templates/bottles';
+import { BOTTLES } from '../templates/catalog';
 
 export interface EmbedInput {
   /** data-language: the shop's language, for example "de" or "de-DE". */
   language: string | undefined;
-  /** The text of the JSON script with the product's bottle, or null if there is none. */
-  bottleJson: string | null;
+  /** data-bottle: the id of the product's built-in bottle, for example "schlegel-750". */
+  bottleId: string | undefined;
+  /** data-glass-color, data-capsule-color: the shop's colours (#rrggbb), or none. */
+  glassColor: string | undefined;
+  capsuleColor: string | undefined;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -58,36 +61,23 @@ export interface EmbedConfig {
   warnings: string[];
 }
 
-const shopEntrySchema = z.looseObject({ name: z.string().trim().min(1) });
-
 function describe(issues: readonly { path: PropertyKey[]; message: string }[]): string {
   return issues
     .map((issue) => `${issue.path.map(String).join('.') || '-'}: ${issue.message}`)
     .join('; ');
 }
 
-function parseBottle(json: string | null, warnings: string[]): BottleShape | null {
+function findBottle(id: string | undefined, warnings: string[]): BottleShape | null {
   const fallback = (problem: string) => {
     warnings.push(`The product's bottle: ${problem}; using the standard bottle.`);
     return null;
   };
-  if (json === null || json.trim() === '' || json.trim() === 'null') {
-    return fallback('the product has no bottle (metafield custom.bottle)');
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(json);
-  } catch {
-    return fallback('the data is not valid JSON');
-  }
-  const named = shopEntrySchema.safeParse(data);
-  if (!named.success || Array.isArray(data)) {
-    return fallback(named.success ? 'expected one bottle' : describe(named.error.issues));
-  }
-  const { name, ...params } = named.data;
-  const parsed = bottleParamsSchema.safeParse(params);
-  if (!parsed.success) return fallback(describe(parsed.error.issues));
-  return { ...bottleFromParams(parsed.data), name: name.slice(0, MAX_NAME_LENGTH) };
+  const wanted = id?.trim() ?? '';
+  if (wanted === '') return fallback('the product has no bottle (metafield custom.bottle)');
+  const bottle = BOTTLES.find((candidate) => candidate.id === wanted);
+  if (bottle) return bottle;
+  const valid = BOTTLES.map((candidate) => candidate.id).join(', ');
+  return fallback(`there is no bottle "${wanted}" (valid: ${valid})`);
 }
 
 const VARIANT_ID = /^\d{1,20}$/;
@@ -139,10 +129,34 @@ function parseLabelOrder(input: EmbedInput, warnings: string[]): LabelOrderConfi
   return { optionIndex, personalisedValue: labelValue, originalValue, variants };
 }
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** The shop's colour if it is set and valid; otherwise the built-in one (with a warning). */
+function shopColor(
+  value: string | undefined,
+  builtIn: string,
+  what: string,
+  warnings: string[],
+): string {
+  const color = value?.trim() ?? '';
+  if (color === '') return builtIn;
+  if (HEX_COLOR.test(color)) return color.toLowerCase();
+  warnings.push(
+    `The bottle's ${what} "${color}" is not a colour (#rrggbb); using the built-in one.`,
+  );
+  return builtIn;
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
-  const bottle = parseBottle(input.bottleJson, warnings);
+  const builtIn = findBottle(input.bottleId, warnings);
+  // A copy: the built-in bottle itself stays as it is.
+  const bottle = builtIn && {
+    ...builtIn,
+    glassColor: shopColor(input.glassColor, builtIn.glassColor, 'glass colour', warnings),
+    capsuleColor: shopColor(input.capsuleColor, builtIn.capsuleColor, 'capsule colour', warnings),
+  };
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
   const labelOrder = parseLabelOrder(input, warnings);
   return { language, bottle, labelOrder, warnings };

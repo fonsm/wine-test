@@ -68,12 +68,12 @@ async function openShop(
     route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } }),
   );
   if (withoutBottle) {
-    // A product without its bottle metafield: the block outputs null. The page is parsed by
-    // then ("interactive"), and the app's module script has not run yet.
+    // A product without its bottle metafield: the block writes an empty data-bottle. The page
+    // is parsed by then ("interactive"), and the app's module script has not run yet.
     await page.addInitScript(() => {
       document.addEventListener('readystatechange', () => {
-        const bottle = document.querySelector('[data-bottle]');
-        if (document.readyState === 'interactive' && bottle) bottle.textContent = 'null';
+        const host = document.querySelector('[data-wine-label-designer]');
+        if (document.readyState === 'interactive' && host) host.setAttribute('data-bottle', '');
       });
     });
   }
@@ -114,7 +114,7 @@ test("runs in the shop page in the shop's language, with the product's bottle", 
   ).toBeVisible();
   // The bottle is the product's, chosen in the shop admin: the shopper gets no bottle choice.
   const preview = page.getByTestId('bottle-preview');
-  await expect(preview).toHaveAttribute('data-bottle', 'shop-schlegel');
+  await expect(preview).toHaveAttribute('data-bottle', 'schlegel-750');
   await expect(preview).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
   await expect(bottles(page)).toHaveCount(0);
   await expect(page.getByRole('group', { name: de('templates:templates') })).toBeVisible();
@@ -596,7 +596,7 @@ test.describe('personalised label in a popup', () => {
 
     // A small preview of the saved label on the product's bottle, next to "Edit label".
     const small = page.getByTestId('bottle-preview-small');
-    await expect(small).toHaveAttribute('data-bottle', 'shop-schlegel');
+    await expect(small).toHaveAttribute('data-bottle', 'schlegel-750');
     await expect(small).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
     const smallBox = await small.boundingBox();
     const editBox = await editButton(page).boundingBox();

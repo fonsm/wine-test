@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import bordeaux from '../templates/data/bottles/bordeaux-750.json';
+import { BOTTLES, bottleShape } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
-
-/** A bottle as the shop's Liquid template writes it: the app's bottle fields plus a name. */
-const shopBottle = (id: string, name = `Bottle ${id}`) => ({ ...bordeaux, id, name });
 
 const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred = ['en-US']) =>
   parseEmbedConfig(
     {
       language: undefined,
-      bottleJson: null,
+      bottleId: undefined,
+      glassColor: undefined,
+      capsuleColor: undefined,
       productJson: null,
       labelOption: undefined,
       labelValue: undefined,
@@ -33,45 +32,74 @@ describe('parseEmbedConfig: language', () => {
   });
 });
 
-describe("parseEmbedConfig: the product's bottle", () => {
-  it("reads the product's bottle, with its name", () => {
-    const config = parse({
-      bottleJson: JSON.stringify(shopBottle('riesling', 'Riesling-Flasche')),
-    });
-    expect(config.bottle?.id).toBe('riesling');
-    expect(config.bottle?.name).toBe('Riesling-Flasche');
-    expect(config.bottle?.profile.length).toBeGreaterThan(5);
+describe("parseEmbedConfig: the product's bottle (a built-in bottle chosen in the shop)", () => {
+  it('uses the built-in bottle the product names, the same as in the standalone app', () => {
+    const config = parse({ bottleId: 'schlegel-750' });
+    expect(config.bottle).toEqual(bottleShape('schlegel-750'));
     expect(config.warnings).toEqual([]);
   });
 
+  it('ignores spaces around the name', () => {
+    expect(parse({ bottleId: '  burgundy-750 ' }).bottle?.id).toBe('burgundy-750');
+  });
+
   it('uses the standard bottle, with a warning, when the product has none', () => {
-    for (const bottleJson of [null, '', '  ', 'null']) {
-      const config = parse({ bottleJson });
-      expect(config.bottle, String(bottleJson)).toBeNull();
-      expect(config.warnings.join('\n'), String(bottleJson)).toContain('no bottle');
+    for (const bottleId of [undefined, '', '  ']) {
+      const config = parse({ bottleId });
+      expect(config.bottle, String(bottleId)).toBeNull();
+      expect(config.warnings.join('\n'), String(bottleId)).toContain('no bottle');
     }
   });
 
-  it('uses the standard bottle, and says why, when the bottle is invalid', () => {
-    const wrong = [
-      '{',
-      '[]',
-      JSON.stringify([shopBottle('in-a-list')]),
-      JSON.stringify({ ...shopBottle('wide-neck'), neckDiameterMm: 90 }),
-      JSON.stringify({ ...shopBottle('pencil'), bodyDiameterMm: 6, neckDiameterMm: 3 }),
-      JSON.stringify({ ...shopBottle('no-name'), name: '  ' }),
-      JSON.stringify({ ...shopBottle('typo'), heightMm: 'tall' }),
-    ];
-    for (const bottleJson of wrong) {
-      const config = parse({ bottleJson });
-      expect(config.bottle, bottleJson).toBeNull();
-      expect(config.warnings.length, bottleJson).toBeGreaterThan(0);
+  it('uses the standard bottle when the name is unknown, and lists the valid names', () => {
+    const config = parse({ bottleId: 'Schlegel' });
+    expect(config.bottle).toBeNull();
+    const warning = config.warnings.join('\n');
+    expect(warning).toContain('"Schlegel"');
+    for (const bottle of BOTTLES) expect(warning).toContain(bottle.id);
+  });
+});
+
+describe("parseEmbedConfig: the bottle's colours (set in the shop's Bottle entry)", () => {
+  const schlegel = bottleShape('schlegel-750');
+
+  it("uses the shop's glass and capsule colours on the built-in shape", () => {
+    const config = parse({
+      bottleId: 'schlegel-750',
+      glassColor: '#1F3A24',
+      capsuleColor: '#c8a13a',
+    });
+    expect(config.bottle?.glassColor).toBe('#1f3a24');
+    expect(config.bottle?.capsuleColor).toBe('#c8a13a');
+    expect(config.bottle?.profile).toEqual(schlegel.profile);
+    expect(config.warnings).toEqual([]);
+  });
+
+  it('keeps the built-in colour for a colour that is not set, without a warning', () => {
+    for (const glassColor of [undefined, '', '  ']) {
+      const config = parse({ bottleId: 'schlegel-750', glassColor, capsuleColor: '#c8a13a' });
+      expect(config.bottle?.glassColor).toBe(schlegel.glassColor);
+      expect(config.bottle?.capsuleColor).toBe('#c8a13a');
+      expect(config.warnings).toEqual([]);
     }
   });
 
-  it('shortens a very long name', () => {
-    const config = parse({ bottleJson: JSON.stringify(shopBottle('b', 'x'.repeat(200))) });
-    expect(config.bottle?.name?.length).toBeLessThanOrEqual(80);
+  it('keeps the built-in colour for an invalid one, and says which', () => {
+    const config = parse({
+      bottleId: 'schlegel-750',
+      glassColor: 'green',
+      capsuleColor: 'url(x)',
+    });
+    expect(config.bottle?.glassColor).toBe(schlegel.glassColor);
+    expect(config.bottle?.capsuleColor).toBe(schlegel.capsuleColor);
+    const warning = config.warnings.join('\n');
+    expect(warning).toContain('glass colour');
+    expect(warning).toContain('capsule colour');
+  });
+
+  it('does not change the built-in bottle itself', () => {
+    parse({ bottleId: 'schlegel-750', glassColor: '#000000' });
+    expect(bottleShape('schlegel-750').glassColor).toBe(schlegel.glassColor);
   });
 });
 
