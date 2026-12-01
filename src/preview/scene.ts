@@ -40,13 +40,28 @@ const GLASS_GLOW = 1.6;
 /** The glow is paler than the glass: light through thin glass and a white wine. */
 const GLOW_PALE = new Color('#a8a68c');
 const GLOW_PALENESS = 0.3;
+const DEEP_GLOW_SATURATION = 0.12;
+const DEEP_GLOW_LIGHTNESS = 0;
+/** Dark glass lets less light through than pale glass. */
+const DEEP_GLOW_STRENGTH = 0.6;
 /** How fast the glow fades towards the edges (higher: a narrower bright middle). */
 const GLASS_GLOW_FALLOFF = 3;
 
-function glassMaterial(color: string): MeshPhysicalMaterial {
+/**
+ * The glow's colour. Pale: light through thin glass and a white wine (a Riesling bottle). Deep:
+ * dark coloured glass, as on Champagne, glows clearly in its own colour.
+ */
+function glowColor(color: string, glow: BottleShape['glassGlow']): Color {
+  if (glow === 'pale') return new Color(color).lerp(GLOW_PALE, GLOW_PALENESS);
+  return new Color(color)
+    .offsetHSL(0, DEEP_GLOW_SATURATION, DEEP_GLOW_LIGHTNESS)
+    .multiplyScalar(DEEP_GLOW_STRENGTH);
+}
+
+function glassMaterial(color: string, glow: BottleShape['glassGlow']): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({
     color,
-    emissive: new Color(color).lerp(GLOW_PALE, GLOW_PALENESS),
+    emissive: glowColor(color, glow),
     emissiveIntensity: GLASS_GLOW,
     roughness: 0.05,
     metalness: 0,
@@ -143,7 +158,7 @@ function textureByHeight(geometry: LatheGeometry, circumferenceMm: number): void
 export function createBottleScene(bottle: BottleShape, options: SceneOptions = {}): BottleScene {
   const scene = new Scene();
 
-  const glass = new Mesh(lathe(bottle.profile), glassMaterial(bottle.glassColor));
+  const glass = new Mesh(lathe(bottle.profile), glassMaterial(bottle.glassColor, bottle.glassGlow));
 
   const capsuleProfile = [
     { r: radiusAt(bottle, bottle.capsuleBottomMm), y: bottle.capsuleBottomMm },

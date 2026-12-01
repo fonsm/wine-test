@@ -3,6 +3,7 @@
 // Unit tests (src/templates) check that every file is valid; these lists must name each file.
 import bordeaux from '../src/templates/data/bottles/bordeaux-750.json' with { type: 'json' };
 import burgundy from '../src/templates/data/bottles/burgundy-750.json' with { type: 'json' };
+import champagne from '../src/templates/data/bottles/champagne-750.json' with { type: 'json' };
 import schlegel from '../src/templates/data/bottles/schlegel-750.json' with { type: 'json' };
 import sparkling from '../src/templates/data/bottles/sparkling-750.json' with { type: 'json' };
 import blank from '../src/templates/data/templates/blank.json' with { type: 'json' };
@@ -15,7 +16,9 @@ export const TEMPLATES = [blank, classic, elegant, modern].map((design) => ({
   elementCount: design.elements.length,
 }));
 
-export const BOTTLE_IDS = [bordeaux, burgundy, schlegel, sparkling].map((bottle) => bottle.id);
+export const BOTTLE_IDS = [bordeaux, burgundy, champagne, schlegel, sparkling].map(
+  (bottle) => bottle.id,
+);
 
 export function template(id: string) {
   const found = TEMPLATES.find((each) => each.id === id);

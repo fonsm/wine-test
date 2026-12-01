@@ -3,6 +3,7 @@ import { DEFAULT_BOTTLE_ID } from '../model/schema';
 import { bottleFromParams, bottleParamsSchema, radiusAt } from './bottles';
 import bordeaux from './data/bottles/bordeaux-750.json';
 import schlegelParams from './data/bottles/schlegel-750.json';
+import champagneParams from './data/bottles/champagne-750.json';
 import sparklingParams from './data/bottles/sparkling-750.json';
 import { loadBottles } from './catalog';
 import { ORIGINAL_BORDEAUX_PROFILE } from './testing/bordeauxProfile';
@@ -50,10 +51,11 @@ describe('bottles', () => {
 });
 
 describe('bottle data files', () => {
-  it('offers four 750 ml bottles, the default first', () => {
+  it('offers five 750 ml bottles, the default first', () => {
     expect(BOTTLES.map((bottle) => bottle.id)).toEqual([
       'bordeaux-750',
       'burgundy-750',
+      'champagne-750',
       'schlegel-750',
       'sparkling-750',
     ]);
@@ -329,5 +331,51 @@ describe("Sparkling 750 ml, as in the glass maker's technical drawing (Sangina S
     expect(ring).toBeGreaterThan(neck + 2);
     expect(cork).toBeLessThan(ring);
     expect(diameterAt(sparkling.heightMm - 0.3)).toBeLessThan(cork - 3);
+  });
+});
+
+describe('Champagne 750 ml, traced from a straight side photo of a champagne bottle', () => {
+  const champagne = bottleShape('champagne-750');
+  const diameterAt = (y: number) => 2 * radiusAt(champagne, y);
+
+  it('has a measured outline, 85 mm wide and about 315 mm high with the foil', () => {
+    expect('outline' in champagneParams).toBe(true);
+    expect(champagne.bodyRadiusMm * 2).toBe(85);
+    expect(champagne.heightMm).toBeGreaterThan(305);
+    expect(champagne.heightMm).toBeLessThan(320);
+  });
+
+  it('narrows in one long cone from the body up to the cork, unlike the Sekt bottle', () => {
+    for (let y = champagne.labelZone.topMm; y < champagne.capsuleBottomMm + 40; y += 2) {
+      expect(diameterAt(y + 2), `y = ${String(y)}`).toBeLessThanOrEqual(diameterAt(y) + 0.05);
+    }
+    // No straight neck as on the Sekt bottle: it keeps narrowing under the foil.
+    const foilBottom = champagne.capsuleBottomMm;
+    expect(diameterAt(foilBottom) - diameterAt(foilBottom + 40)).toBeGreaterThan(6);
+  });
+
+  it('has a long foil over the whole neck, down to where the bottle widens', () => {
+    const foilLength = champagne.heightMm - champagne.capsuleBottomMm;
+    expect(foilLength).toBeGreaterThan(80);
+    expect(foilLength).toBeLessThan(100);
+    // It ends where the bottle is clearly wider than the neck (36.8 mm in the photo).
+    expect(diameterAt(champagne.capsuleBottomMm)).toBeGreaterThan(34);
+  });
+
+  it('has a shiny metal foil and dark green glass', () => {
+    expect(champagne.capsuleFinish).toBe('foil');
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) =>
+      parseInt(champagne.glassColor.slice(at, at + 2), 16),
+    );
+    expect(g).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(b);
+    expect(Math.max(r, g, b)).toBeLessThan(80);
+  });
+
+  it('has its straight body as the label area', () => {
+    for (let y = champagne.labelZone.bottomMm; y <= champagne.labelZone.topMm; y += 1) {
+      expect(radiusAt(champagne, y)).toBeCloseTo(champagne.bodyRadiusMm, 6);
+    }
+    expect(champagne.labelZone.topMm - champagne.labelZone.bottomMm).toBeGreaterThan(90);
   });
 });

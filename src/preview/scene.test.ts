@@ -165,6 +165,21 @@ describe('createBottleScene', () => {
     expect(view.meshes.every((mesh) => mesh.material.normalMap === null)).toBe(true);
   });
 
+  it('deep glass glows in its own colour, not paled towards grey', () => {
+    const saturation = (bottleId: string) => {
+      const glow = createBottleScene(bottleShape(bottleId), {
+        loadTexture: () => new Texture(),
+      }).glass.material.emissive;
+      const hsl = { h: 0, s: 0, l: 0 };
+      glow.getHSL(hsl);
+      return hsl.s;
+    };
+    expect(bottleShape('champagne-750').glassGlow).toBe('deep');
+    expect(bottleShape('schlegel-750').glassGlow).toBe('pale');
+    expect(saturation('champagne-750')).toBeGreaterThan(0.5);
+    expect(saturation('champagne-750')).toBeGreaterThan(saturation('schlegel-750') + 0.15);
+  });
+
   it('the capsule shows its own colour in the dark studio, not mostly reflections', () => {
     const capsule = createBottleScene(bottle).meshes[1]?.material;
     expect(capsule?.metalness).toBeLessThan(0.5);

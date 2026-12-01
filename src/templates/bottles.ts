@@ -47,6 +47,11 @@ export const bottleParamsSchema = z
      */
     capsuleFinish: z.enum(['satin', 'foil']).optional(),
     /**
+     * Optional: how the glass glows where light shines through it. "pale" (default) for light
+     * glass and white wine; "deep" for dark coloured glass such as Champagne's.
+     */
+    glassGlow: z.enum(['pale', 'deep']).optional(),
+    /**
      * Optional: the measured outline (for example from the glass maker's technical drawing),
      * from the edge of the base (y 0) to the top, going upwards. It replaces the outline built
      * from the parameters above; they still describe the bottle (body width, label zone,
@@ -115,6 +120,7 @@ export interface BottleShape {
   capsuleColor: string;
   capsuleBottomMm: number;
   capsuleFinish: 'satin' | 'foil';
+  glassGlow: 'pale' | 'deep';
 }
 
 /** Points of a quadratic Bézier curve from a to b with control point c, without a. */
@@ -142,6 +148,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
       capsuleColor: params.capsuleColor,
       capsuleBottomMm: params.capsuleBottomMm,
       capsuleFinish: params.capsuleFinish ?? 'satin',
+      glassGlow: params.glassGlow ?? 'pale',
     };
   }
   const body = params.bodyDiameterMm / 2;
@@ -175,6 +182,7 @@ export function bottleFromParams(params: BottleParams): BottleShape {
     capsuleColor: params.capsuleColor,
     capsuleBottomMm: params.capsuleBottomMm,
     capsuleFinish: params.capsuleFinish ?? 'satin',
+    glassGlow: params.glassGlow ?? 'pale',
   };
 }
 

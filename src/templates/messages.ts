@@ -29,6 +29,7 @@ const en: TemplateMessages = {
     'bordeaux-750': 'Bordeaux',
     'burgundy-750': 'Burgundy',
     'schlegel-750': 'Schlegel (Riesling)',
+    'champagne-750': 'Champagne',
     'sparkling-750': 'Sparkling wine',
   },
 };
@@ -50,6 +51,7 @@ const de: TemplateMessages = {
     'bordeaux-750': 'Bordeaux',
     'burgundy-750': 'Burgund',
     'schlegel-750': 'Schlegel (Riesling)',
+    'champagne-750': 'Champagner',
     'sparkling-750': 'Sekt',
   },
 };
