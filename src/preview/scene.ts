@@ -12,13 +12,16 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  RepeatWrapping,
   SRGBColorSpace,
+  TextureLoader,
   type Texture,
   Scene,
   Vector2,
 } from 'three';
 import type { LabelSize } from '../print/geometry';
 import { radiusAt, type BottleShape } from '../templates/bottles';
+import foilNormalUrl from '../assets/textures/foil-normal.jpg?url';
 import { labelWrap } from './wrap';
 
 /** The rendered label: a canvas the label renderer draws into. */
@@ -99,6 +102,42 @@ function lathe(points: readonly { r: number; y: number }[]): LatheGeometry {
 export interface SceneOptions {
   /** Sharper label at a slant (texture anisotropy); the renderer knows the maximum. */
   anisotropy?: number;
+  /** Loads one of the app's own texture files (tests pass their own). */
+  loadTexture?: (url: string) => Texture;
+}
+
+/**
+ * The foil over a sparkling wine's cork is crumpled: the top FOIL_CRUMPLED_TOP_MM (the cork
+ * and the rim) gets the normal map of real crumpled foil (ambientCG Foil002, CC0; see
+ * LICENSES.md); the sleeve below stays smooth, as in a photo.
+ */
+const FOIL_CRUMPLED_TOP_MM = 34;
+/** Size of one texture tile on the foil, in millimetres (the folds' scale in the photo). */
+const FOIL_TILE_MM = 48;
+/** How strongly the crumples tilt the surface. */
+const FOIL_BUMP = 1.4;
+
+function defaultLoadTexture(url: string): Texture {
+  return new TextureLoader().load(url);
+}
+
+/** Splits an outline at height y: the part below and the part above, both ending at y. */
+function splitAt(points: readonly { r: number; y: number }[], y: number) {
+  const radius = radiusAt({ profile: points }, y);
+  return {
+    below: [...points.filter((point) => point.y < y), { r: radius, y }],
+    above: [{ r: radius, y }, ...points.filter((point) => point.y > y)],
+  };
+}
+
+/** Texture coordinates by height in millimetres, so the tiles are evenly sized. */
+function textureByHeight(geometry: LatheGeometry, circumferenceMm: number): void {
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (uv.getX(i) * circumferenceMm) / FOIL_TILE_MM, position.getY(i) / FOIL_TILE_MM);
+  }
+  uv.needsUpdate = true;
 }
 
 export function createBottleScene(bottle: BottleShape, options: SceneOptions = {}): BottleScene {
@@ -112,13 +151,28 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   ].map((point) => ({ r: point.r === 0 ? 0 : point.r + CAPSULE_THICKNESS_MM, y: point.y }));
   const lastCapsulePoint = capsuleProfile.at(-1);
   if (lastCapsulePoint) lastCapsulePoint.y += CAPSULE_THICKNESS_MM;
-  const capsule = new Mesh(
-    lathe(capsuleProfile),
+  const capsuleMaterial = () =>
     new MeshStandardMaterial({
       color: bottle.capsuleColor,
       ...CAPSULE_FINISH[bottle.capsuleFinish],
-    }),
-  );
+    });
+  const capsules: BottleMesh[] = [];
+  if (bottle.capsuleFinish === 'foil') {
+    const { below, above } = splitAt(capsuleProfile, bottle.heightMm - FOIL_CRUMPLED_TOP_MM);
+    capsules.push(new Mesh(lathe(below), capsuleMaterial()));
+    const crumpled = lathe(above);
+    const widest = Math.max(...above.map((point) => point.r));
+    textureByHeight(crumpled, 2 * Math.PI * widest);
+    const foil = (options.loadTexture ?? defaultLoadTexture)(foilNormalUrl);
+    foil.wrapS = RepeatWrapping;
+    foil.wrapT = RepeatWrapping;
+    const material = capsuleMaterial();
+    material.normalMap = foil;
+    material.normalScale.set(FOIL_BUMP, FOIL_BUMP);
+    capsules.push(new Mesh(crumpled, material));
+  } else {
+    capsules.push(new Mesh(lathe(capsuleProfile), capsuleMaterial()));
+  }
 
   // Less room reflection than the glass, so the paper shows light and shade across the curve.
   const labelMaterial = new MeshStandardMaterial({
@@ -133,7 +187,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   const sun = new DirectionalLight('#ffffff', 1.7);
   // From the front left, so the label darkens towards the right side like on a real bottle.
   sun.position.set(-600, 450, 350);
-  scene.add(glass, capsule, label, sky, sun);
+  scene.add(glass, ...capsules, label, sky, sun);
 
   let texture: CanvasTexture | null = null;
   let shownSize: LabelSize | null = null;
@@ -153,7 +207,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     labelMaterial.needsUpdate = true;
   }
 
-  const meshes = [glass, capsule, label];
+  const meshes = [glass, ...capsules, label];
   return {
     scene,
     glass,
@@ -193,6 +247,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     dispose() {
       for (const mesh of meshes) {
         mesh.geometry.dispose();
+        mesh.material.normalMap?.dispose();
         mesh.material.dispose();
       }
       texture?.dispose();

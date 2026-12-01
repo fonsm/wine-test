@@ -25,13 +25,21 @@ License texts: `src/assets/fonts/OFL-PlayfairDisplay.txt`, `OFL-EBGaramond.txt`,
 | Bottle shapes       | `src/templates/data/bottles/*.json` (bordeaux, burgundy, schlegel, sparkling) | Created for this project by DL-School (no third-party content)    | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (decided by the project owner) | Not required |
 | Template thumbnails | `src/templates/thumbnails/*.png`                                              | Rendered from the label templates above with `npm run thumbnails` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)                                | Not required |
 
-The templates contain only text and shapes, no images (decided by the project owner). They use only the fonts listed above. The winery name "Weingut Sonnenhang" and all other sample texts are made up. The bottle shapes are drawn from typical outer dimensions of standard 750 ml bottles, not copied from any manufacturer's drawing.
+The templates contain only text and shapes, no images (decided by the project owner). They use only the fonts listed above. The winery name "Weingut Sonnenhang" and all other sample texts are made up. The Bordeaux and Burgundy shapes are drawn from typical outer dimensions of standard 750 ml bottles. The Schlegel and Sparkling outlines are measured from glass makers' technical drawings supplied by the project owner (the Sparkling from Sangina's "750ml Sparkling Wine S-2"): only the dimensions (radius and height points) are taken, written by us as numbers; no drawing, image or text from them is included in the app. The cork, foil and screw cap shapes above the glass are modelled by us after product photos; nothing from the photos is included.
+
+## Textures
+
+| Asset                    | Files                                 | Source                                                                                                                                      | License                                                       | Attribution                                |
+| ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------ |
+| Crumpled foil normal map | `src/assets/textures/foil-normal.jpg` | [ambientCG "Foil 002"](https://ambientcg.com/view?id=Foil002), file `Foil002_1K-JPG_NormalGL.jpg`, scaled to 256 × 256 px (JPEG quality 65) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Not required; credited here: ambientCG.com |
+
+Used on the crumpled part of a sparkling wine's foil in the 3D preview (`src/preview/scene.ts`). ambientCG's licence page (https://docs.ambientcg.com/license/) states that all its assets are CC0 1.0, also for commercial use.
 
 ## Other
 
 - **PDF standard font**: the calibration page uses Helvetica, one of the 14 standard PDF fonts. It is referenced by name and **not embedded**; the PDF viewer or printer supplies it. No font file is shipped for it.
 - **Page icon**: an empty `data:` URL (no icon file), so the browser does not request `/favicon.ico`.
-- There are **no other images, icons, sounds, 3D models or fonts** in the app. The 3D bottles are drawn from the bottle shape parameters above; the bottle silhouettes in the gallery are drawn as SVG from the same data.
+- There are **no other images, icons, sounds, 3D models or fonts** in the app (besides the texture above). The 3D bottles are drawn from the bottle shape data above; the bottle silhouettes in the gallery are drawn as SVG from the same data.
 
 ## Code libraries shipped in the app
 
