@@ -67,33 +67,19 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
 
   const labelReady = state.personalised && state.saved;
 
-  // The sticky header's and "Save label" bar's heights, for the popup's scroll padding.
+  // The sticky header's height, for the popup's scroll padding (its title can wrap).
   useEffect(() => {
     const popup = dialog.current;
-    if (!opened || !popup) return;
+    const header = popup?.querySelector('.label-dialog-header');
+    if (!opened || !popup || !header) return;
     const measure = () => {
-      for (const [selector, property] of [
-        ['.label-dialog-header', '--label-dialog-header-height'],
-        ['.save-label-panel', '--label-dialog-save-height'],
-      ] as const) {
-        const height = popup.querySelector(selector)?.getBoundingClientRect().height ?? 0;
-        popup.style.setProperty(property, `${String(Math.ceil(height))}px`);
-      }
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      popup.style.setProperty('--label-dialog-header-height', `${String(height)}px`);
     };
     const resized = new ResizeObserver(measure);
-    const watch = () => {
-      resized.disconnect();
-      for (const part of popup.querySelectorAll('.label-dialog-header, .save-label-panel')) {
-        resized.observe(part);
-      }
-      measure();
-    };
-    // The "Save label" bar appears once the app's lazy parts have loaded.
-    const added = new MutationObserver(watch);
-    added.observe(popup, { childList: true, subtree: true });
-    watch();
+    resized.observe(header);
+    measure();
     return () => {
-      added.disconnect();
       resized.disconnect();
     };
   }, [opened]);

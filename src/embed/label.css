@@ -93,10 +93,9 @@
   color: var(--color-text);
   overflow: auto;
   overscroll-behavior: contain;
-  /* A field reached with Tab scrolls into view clear of the sticky header and "Save label" bar
-     (their heights are measured in LabelOption.tsx). */
+  /* A field reached with Tab scrolls into view clear of the sticky header (its height is
+     measured in LabelOption.tsx). */
   scroll-padding-top: calc(var(--label-dialog-header-height, 0px) + 8px);
-  scroll-padding-bottom: calc(var(--label-dialog-save-height, 0px) + 8px);
 }
 
 .label-dialog::backdrop {
@@ -124,12 +123,4 @@
 /* The padding is here, not on the app's root inside: that root resets box-sizing. */
 .label-dialog-body {
   padding: var(--gap);
-}
-
-/* "Save label" stays in view at the bottom while the panel column scrolls past. */
-.save-label-panel {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--color-surface);
 }
