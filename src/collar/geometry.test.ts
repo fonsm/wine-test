@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { radiusAt } from '../templates/bottles';
 import { BOTTLES, bottleShape } from '../templates/catalog';
-import { COLLAR_OVERLAP_MM, collarBand, collarPattern, patternOutline } from './geometry';
+import {
+  COLLAR_OVERLAP_MM,
+  MAX_COLLAR_HEIGHT_MM,
+  MIN_COLLAR_HEIGHT_MM,
+  collarBand,
+  collarPattern,
+  maxCollarHeightMm,
+  patternOutline,
+} from './geometry';
 
 describe('collarBand (where the collar label sits on the bottle)', () => {
   it('lies just below the capsule and covers its lower edge', () => {
@@ -113,5 +121,44 @@ describe('patternOutline (the cut line, or with bleed the printed area)', () => 
     const bleed = bounds(patternOutline(pattern, 3));
     expect(bleed.width).toBeGreaterThan(cut.width + 5.9);
     expect(bleed.height).toBeGreaterThan(cut.height + 5.9);
+  });
+});
+
+describe('maxCollarHeightMm (how high a collar can be on this bottle and still lie flat)', () => {
+  it('allows every built-in height', () => {
+    for (const bottle of BOTTLES) {
+      expect(maxCollarHeightMm(bottle), bottle.id).toBeGreaterThanOrEqual(
+        bottle.collar?.heightMm ?? 0,
+      );
+    }
+  });
+
+  it('allows more on a long, even cone (Champagne) than on a short straight neck (Bordeaux)', () => {
+    expect(maxCollarHeightMm(bottleShape('champagne-750'))).toBeGreaterThan(30);
+    expect(maxCollarHeightMm(bottleShape('bordeaux-750'))).toBeLessThan(20);
+  });
+
+  it('keeps the band where it is a straight strip or a cone: within 0.8 mm of a straight line', () => {
+    for (const bottle of BOTTLES) {
+      const height = maxCollarHeightMm(bottle);
+      const band = collarBand({ ...bottle, collar: { heightMm: height } });
+      if (!band) throw new Error('no band');
+      for (let step = 0; step <= 20; step++) {
+        const y = band.bottomMm + ((band.topMm - band.bottomMm) * step) / 20;
+        const line = band.bottomRadiusMm + ((band.topRadiusMm - band.bottomRadiusMm) * step) / 20;
+        expect(
+          Math.abs(radiusAt(bottle, y) + 0.7 - line),
+          `${bottle.id} y ${String(y)}`,
+        ).toBeLessThanOrEqual(0.8 + 1e-6);
+      }
+      // And above the label area.
+      expect(bottle.capsuleBottomMm - height).toBeGreaterThan(bottle.labelZone.topMm + 15);
+    }
+  });
+
+  it('is between 8 mm and 50 mm (higher, a band would cover the shoulder)', () => {
+    expect(MIN_COLLAR_HEIGHT_MM).toBe(8);
+    expect(MAX_COLLAR_HEIGHT_MM).toBe(50);
+    expect(maxCollarHeightMm(bottleShape('sparkling-750'))).toBe(50);
   });
 });

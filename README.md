@@ -78,6 +78,7 @@ The shop's product page needs one element, directly below the theme's variant pi
   data-glass-color="#3d4019"
   data-capsule-color="#ecebe7"
   data-collar="true"
+  data-collar-height="22"
 >
   <script type="application/json" data-product>
     { "options": ["Label"], "variants": [{ "id": 101, "options": ["Original label"] }, …] }
@@ -91,6 +92,7 @@ The shop's product page needs one element, directly below the theme's variant pi
 - `data-bottle`: **the product's bottle**, one of the app's built-in bottles by its id: `bordeaux-750`, `burgundy-750`, `champagne-750`, `schlegel-750` or `sparkling-750` (the files in `src/templates/data/bottles/`). It comes from the shop's **Bottle** entry that the product's metafield `custom.bottle` links to: its field `shape`, a single line text with one of these ids, typed exactly (Shopify offers no preset choices in a metaobject; the app checks the id). So the shop shows exactly the bottle of the standalone app, including measured outlines (decided by the project owner on 2026-12-01; until then the shop typed its bottles into a `bottle` metaobject). A new bottle is added to the app, ideally from the glass maker's technical drawing. The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an unknown id, the app uses the standard bottle and logs a console warning that lists the valid ids.
 - `data-glass-color`, `data-capsule-color` (optional): the bottle's colours as `#rrggbb`, from the same Bottle entry, so one shape serves products in several colours (decided by the project owner on 2026-12-01). The shape always stays the built-in one. An empty colour keeps the built-in colour; an invalid one too, with a console warning.
 - `data-collar` (optional): `true` offers the shopper a collar label for this product (the Bottle entry's yes/no field `collar`, decided by the project owner on 2026-12-02). Anything else, or a missing or unknown bottle, offers none.
+- `data-collar-height` (optional): the collar's height in mm (the Bottle entry's field `collar_height`, decided by the project owner on 2026-12-02). Its position stays the bottle's (right below the capsule). It must lie flat: 8 to 50 mm, and within the part of the neck that is straight or an even cone (`maxCollarHeightMm`: Bordeaux 10.6, Burgundy 15.9, Schlegel 34.2, Champagne 40.5, Sekt 50 mm). Empty: the built-in height; not a number, or too high: the built-in height and a console warning naming the most that fits.
 
 In a theme app extension, the block's Liquid writes this from the product and its metafields. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
 
@@ -104,7 +106,8 @@ In a theme app extension, the block's Liquid writes this from the product and it
      data-bottle="{{ bottle.shape.value | escape }}"
      data-glass-color="{{ bottle.glass_color.value | escape }}"
      data-capsule-color="{{ bottle.capsule_color.value | escape }}"
-     data-collar="{{ bottle.collar.value | escape }}">
+     data-collar="{{ bottle.collar.value | escape }}"
+     data-collar-height="{{ bottle.collar_height.value | escape }}">
   <script type="application/json" data-product>
     {"options": {{ product.options | json }}, "variants": [{%- for v in product.variants -%}
       {"id": {{ v.id }}, "options": {{ v.options | json }}}{%- unless forloop.last -%},{%- endunless -%}

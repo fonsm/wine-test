@@ -126,3 +126,45 @@ export function patternOutline(pattern: CollarPattern, growMm: number): Point[] 
   for (let i = ARC_STEPS; i >= 0; i--) points.push(at(inner, -half + (2 * half * i) / ARC_STEPS));
   return points;
 }
+
+/** A collar label narrower than this has no room for text. */
+export const MIN_COLLAR_HEIGHT_MM = 8;
+/** Higher than this, a band is no longer a collar label (it would cover the shoulder). */
+export const MAX_COLLAR_HEIGHT_MM = 50;
+/** The most the neck may bulge or bend away from a straight line within the band. */
+const FLAT_TOLERANCE_MM = 0.8;
+/** The band stays this far above the label area. */
+const LABEL_CLEARANCE_MM = 15;
+/** Heights are tried in these steps (the shop types whole or half millimetres). */
+const HEIGHT_STEP_MM = 0.1;
+
+/** The band lies flat: straight (a strip) or evenly conical (a ring segment) within tolerance. */
+function liesFlat(bottle: BottleShape, heightMm: number): boolean {
+  const band = collarBand({ ...bottle, collar: { heightMm } });
+  if (!band) return false;
+  if (bottle.capsuleBottomMm - heightMm <= bottle.labelZone.topMm + LABEL_CLEARANCE_MM)
+    return false;
+  const samples = 40;
+  for (let step = 0; step <= samples; step++) {
+    const t = step / samples;
+    const y = band.bottomMm + (band.topMm - band.bottomMm) * t;
+    const line = band.bottomRadiusMm + (band.topRadiusMm - band.bottomRadiusMm) * t;
+    if (Math.abs(radiusAt(bottle, y) + COLLAR_GAP_MM - line) > FLAT_TOLERANCE_MM) return false;
+  }
+  return true;
+}
+
+/**
+ * The highest collar label this bottle can take below its capsule and still have it lie flat
+ * (the printed shape is a strip or a ring segment) above the label area, in 0.1 mm steps.
+ */
+export function maxCollarHeightMm(bottle: BottleShape): number {
+  // In whole steps, so that the heights are exact (0.1 added up drifts).
+  const steps = (mm: number) => Math.round(mm / HEIGHT_STEP_MM);
+  let step = steps(MIN_COLLAR_HEIGHT_MM);
+  if (!liesFlat(bottle, step * HEIGHT_STEP_MM)) return 0;
+  while (step < steps(MAX_COLLAR_HEIGHT_MM) && liesFlat(bottle, (step + 1) * HEIGHT_STEP_MM)) {
+    step += 1;
+  }
+  return Math.round(step * HEIGHT_STEP_MM * 10) / 10;
+}

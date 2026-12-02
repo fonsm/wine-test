@@ -33,6 +33,7 @@ function mount(host: HTMLElement): void {
       glassColor: host.dataset.glassColor,
       capsuleColor: host.dataset.capsuleColor,
       collar: host.dataset.collar,
+      collarHeight: host.dataset.collarHeight,
       productJson: host.querySelector('script[data-product]')?.textContent ?? null,
       labelOption: host.dataset.labelOption,
       labelValue: host.dataset.labelValue,
