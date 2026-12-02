@@ -221,3 +221,17 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* The collar label's switch: a large target, the label beside it (like the PDF options). */
+.collar-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.collar-check input {
+  width: 20px;
+  height: 20px;
+}
