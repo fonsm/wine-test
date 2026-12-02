@@ -22,6 +22,7 @@ import {
 import type { LabelSize } from '../print/geometry';
 import { radiusAt, type BottleShape } from '../templates/bottles';
 import foilNormalUrl from '../assets/textures/foil-normal.jpg?url';
+import { COLLAR_GAP_MM, collarBand } from '../collar/geometry';
 import { labelWrap } from './wrap';
 
 /** The rendered label: a canvas the label renderer draws into. */
@@ -85,10 +86,6 @@ const CAPSULE_FINISH = {
   foil: { roughness: 0.3, metalness: 0.85 },
 } as const;
 
-/** The collar label covers the capsule's lower edge by this much, and stands this far off the glass. */
-const COLLAR_OVER_CAPSULE_MM = 1.5;
-const COLLAR_GAP_MM = CAPSULE_THICKNESS_MM + 0.3;
-
 /** How much of the room reflection the paper label shows (glass and capsule show all). */
 const LABEL_REFLECTION = 0.5;
 
@@ -104,6 +101,8 @@ export interface BottleScene {
   meshes: readonly BottleMesh[];
   /** Shows a newly drawn label. Cheap when only the content changed. */
   setLabel(image: LabelImage, size: LabelSize): void;
+  /** Shows the collar label's picture on its band (src/collar/render.ts), or hides it (null). */
+  setCollar(image: LabelImage | null): void;
   /**
    * Sets the reflected surroundings. Per material, not scene.environment: Three.js ignores a
    * material's envMapIntensity for scene.environment, and the paper must reflect less.
@@ -209,21 +208,28 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   // From the front left, so the label darkens towards the right side like on a real bottle.
   sun.position.set(-600, 450, 350);
   // The collar label: matt paper over the capsule's lower edge, following the bottle's cone.
+  // Hidden until the shopper switches it on (the design's collar).
   let collar: BottleMesh | null = null;
-  if (bottle.collar) {
-    const top = bottle.capsuleBottomMm + COLLAR_OVER_CAPSULE_MM;
-    const bottom = bottle.capsuleBottomMm - bottle.collar.heightMm;
-    const band = splitAt(splitAt(bottle.profile, top).below, bottom).above.map((point) => ({
-      r: point.r + COLLAR_GAP_MM,
-      y: point.y,
-    }));
+  const band = collarBand(bottle);
+  if (band) {
+    const outline = splitAt(splitAt(bottle.profile, band.topMm).below, band.bottomMm).above.map(
+      (point) => ({ r: point.r + COLLAR_GAP_MM, y: point.y }),
+    );
     const paper = new MeshStandardMaterial({
-      color: bottle.collar.color,
       roughness: 0.6,
       metalness: 0,
       envMapIntensity: LABEL_REFLECTION,
     });
-    collar = new Mesh(lathe(band), paper);
+    const bandGeometry = lathe(outline);
+    // Texture rows by height, bottom (v = 0) to top (v = 1) of the band.
+    const position = bandGeometry.getAttribute('position');
+    const uv = bandGeometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      uv.setY(i, (position.getY(i) - band.bottomMm) / (band.topMm - band.bottomMm));
+    }
+    uv.needsUpdate = true;
+    collar = new Mesh(bandGeometry, paper);
+    collar.visible = false;
   }
 
   scene.add(glass, ...capsules, label, sky, sun);
@@ -255,6 +261,32 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     collar,
     meshes,
     labelTexture: () => texture,
+    setCollar(image) {
+      if (!collar) return;
+      const material = collar.material;
+      if (!image) {
+        material.map?.dispose();
+        material.map = null;
+        material.needsUpdate = true;
+        collar.visible = false;
+        return;
+      }
+      const current = material.map;
+      if (current?.image === image && current instanceof CanvasTexture) {
+        current.needsUpdate = true;
+      } else {
+        current?.dispose();
+        const picture = new CanvasTexture(image);
+        picture.colorSpace = SRGBColorSpace;
+        picture.anisotropy = options.anisotropy ?? 1;
+        // The picture's middle (its text) on the front of the bottle, where the band starts.
+        picture.wrapS = RepeatWrapping;
+        picture.offset.x = 0.5;
+        material.map = picture;
+        material.needsUpdate = true;
+      }
+      collar.visible = true;
+    },
     setEnvironment(environment) {
       for (const mesh of meshes) {
         mesh.material.envMap = environment;
@@ -289,6 +321,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         mesh.material.normalMap?.dispose();
+        if (mesh !== label) mesh.material.map?.dispose();
         mesh.material.dispose();
       }
       texture?.dispose();

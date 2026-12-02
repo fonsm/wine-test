@@ -4,7 +4,8 @@ import { useT } from '../i18n/I18nContext';
 import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
 import { ExportPanel } from '../export/ExportPanel';
 import { DesignFileControls } from '../model/DesignFileControls';
-import { templateDesign } from '../templates/catalog';
+import { bottleShape, templateDesign } from '../templates/catalog';
+import { CollarPanel } from './CollarPanel';
 import { GalleryPanel } from '../templates/GalleryPanel';
 import { UploadField } from '../upload/UploadField';
 import type { CleanImage } from '../upload/types';
@@ -46,6 +47,8 @@ interface EditorProps {
   labelSave?: LabelSave | null;
   /** The bottle is set from outside (the shop's product): no bottle choice. */
   fixedBottle?: boolean;
+  /** The collar label may be offered (the shop switches it on per bottle; standalone always). */
+  collarAllowed?: boolean;
 }
 
 export function Editor({
@@ -54,6 +57,7 @@ export function Editor({
   preview,
   labelSave = null,
   fixedBottle = false,
+  collarAllowed = true,
 }: EditorProps) {
   const t = useT();
   const design = state.history.present;
@@ -202,6 +206,17 @@ export function Editor({
             dispatch({ type: 'resizeLabel', size, merge });
           }}
         />
+        {collarAllowed && bottleShape(design.bottleId).collar && (
+          <CollarPanel
+            collar={design.collar}
+            onSwitch={(enabled) => {
+              dispatch({ type: 'switchCollar', enabled });
+            }}
+            onChange={(patch, merge) => {
+              dispatch({ type: 'setCollar', patch, merge });
+            }}
+          />
+        )}
         <PropertiesPanel
           element={selected}
           textFieldRef={textFieldRef}

@@ -4,8 +4,14 @@ import {
   PDFDocument,
   StandardFonts,
   clip,
+  closePath,
   concatTransformationMatrix,
   endPath,
+  lineTo,
+  moveTo,
+  setLineWidth,
+  setStrokingColor,
+  stroke,
   popGraphicsState,
   pushGraphicsState,
   rectangle,
@@ -22,7 +28,7 @@ import {
   CROP_MARK_LINE_MM,
   mmToPt,
 } from '../print/geometry';
-import type { LabelPlan, PlacedItem, Rect } from './plan';
+import type { CollarPlan, LabelPlan, PlacedItem, Rect } from './plan';
 
 /** A picture for a text or image element, already at the planned pixel size. */
 export interface RasterImage {
@@ -141,11 +147,66 @@ function drawShape(page: PDFPage, element: ShapeElement, box: Rect, opacity: num
   page.drawSvgPath(path, { x, y: top, ...paint });
 }
 
-/** The label PDF: one page, elements back to front, cut at the clip area, crop marks outside. */
+/** The collar's picture and the plan of its page. */
+export interface CollarPage {
+  plan: CollarPlan;
+  raster: RasterImage;
+}
+
+/** Draws a closed outline (mm, from the top-left) as a path, ready to clip or stroke. */
+function outlinePath(points: readonly { x: number; y: number }[], pageHeightPt: number) {
+  const pt = (point: { x: number; y: number }) =>
+    [mmToPt(point.x), pageHeightPt - mmToPt(point.y)] as const;
+  const [first, ...rest] = points;
+  if (!first) return [];
+  return [moveTo(...pt(first)), ...rest.map((point) => lineTo(...pt(point))), lineTo(...pt(first))];
+}
+
+/**
+ * Page 2: the collar label. Its picture is cut off at the printed area (the shape plus the
+ * bleed); in the printer layout a thin line shows where to cut.
+ */
+async function writeCollarPage(pdf: PDFDocument, collar: CollarPage): Promise<void> {
+  const { plan, raster } = collar;
+  const page = pdf.addPage([mmToPt(plan.page.widthMm), mmToPt(plan.page.heightMm)]);
+  const pageHeight = page.getHeight();
+  const image =
+    raster.format === 'jpeg' ? await pdf.embedJpg(raster.bytes) : await pdf.embedPng(raster.bytes);
+  page.pushOperators(
+    pushGraphicsState(),
+    ...outlinePath(plan.printArea, pageHeight),
+    closePath(),
+    clip(),
+    endPath(),
+  );
+  page.drawImage(image, {
+    x: mmToPt(plan.picture.x),
+    y: pageHeight - mmToPt(plan.picture.y + plan.picture.height),
+    width: mmToPt(plan.picture.width),
+    height: mmToPt(plan.picture.height),
+  });
+  page.pushOperators(popGraphicsState());
+  if (plan.drawCutLine) {
+    page.pushOperators(
+      pushGraphicsState(),
+      setStrokingColor(BLACK),
+      setLineWidth(mmToPt(CROP_MARK_LINE_MM)),
+      ...outlinePath(plan.cutLine, pageHeight),
+      stroke(),
+      popGraphicsState(),
+    );
+  }
+}
+
+/**
+ * The label PDF: the label on page 1 (elements back to front, cut at the clip area, crop marks
+ * outside) and, if given, the collar label on page 2.
+ */
 export async function writeLabelPdf(
   plan: LabelPlan,
   rasters: ReadonlyMap<string, RasterImage>,
   title = 'Wine label',
+  collar: CollarPage | null = null,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   setMetadata(pdf, title);
@@ -192,6 +253,7 @@ export async function writeLabelPdf(
       color: BLACK,
     });
   }
+  if (collar) await writeCollarPage(pdf, collar);
   return pdf.save();
 }
 

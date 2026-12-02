@@ -40,6 +40,13 @@ export interface EditorMessages {
     height: string;
     range: string;
   };
+  collar: {
+    title: string;
+    enable: string;
+    hint: string;
+    text: string;
+    background: string;
+  };
 }
 
 const en: EditorMessages = {
@@ -89,6 +96,13 @@ const en: EditorMessages = {
     range:
       'Each side between {{min}} and {{max}} mm. Elements keep their place relative to the centre.',
   },
+  collar: {
+    title: 'Collar label',
+    enable: 'Add a collar label',
+    hint: 'A band around the neck, printed with your label. It starts with your label’s text and colours.',
+    text: 'Collar text',
+    background: 'Collar background colour',
+  },
 };
 
 const de: EditorMessages = {
@@ -137,6 +151,13 @@ const de: EditorMessages = {
     width: 'Etikettenbreite (mm)',
     height: 'Etikettenhöhe (mm)',
     range: 'Jede Seite zwischen {{min}} und {{max}} mm. Elemente behalten ihre Lage zur Mitte.',
+  },
+  collar: {
+    title: 'Halsetikett',
+    enable: 'Halsetikett hinzufügen',
+    hint: 'Ein Band um den Flaschenhals, gedruckt mit Ihrem Etikett. Es übernimmt Text und Farben Ihres Etiketts.',
+    text: 'Text des Halsetiketts',
+    background: 'Hintergrundfarbe des Halsetiketts',
   },
 };
 

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
 import type { BottleShape } from '../templates/bottles';
 import { BOTTLES } from '../templates/catalog';
+import { MIN_COLLAR_HEIGHT_MM, maxCollarHeightMm } from '../collar/geometry';
 
 export interface EmbedInput {
   /** data-language: the shop's language, for example "de" or "de-DE". */
@@ -23,6 +24,10 @@ export interface EmbedInput {
   /** data-glass-color, data-capsule-color: the shop's colours (#rrggbb), or none. */
   glassColor: string | undefined;
   capsuleColor: string | undefined;
+  /** data-collar: "true" when the Bottle entry offers a collar label (a yes/no field). */
+  collar: string | undefined;
+  /** data-collar-height: the collar's height in mm from the Bottle entry, or none (built-in). */
+  collarHeight: string | undefined;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -55,6 +60,8 @@ export interface EmbedConfig {
   language: Language;
   /** The product's bottle, or null: then the standard bottle. */
   bottle: BottleShape | null;
+  /** The shopper may add a collar label (the shop's Bottle entry switches it on). */
+  collarAllowed: boolean;
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -147,6 +154,31 @@ function shopColor(
   return builtIn;
 }
 
+/** The shop's collar height if set and it fits the bottle; otherwise the built-in one. */
+function shopCollar(
+  value: string | undefined,
+  bottle: BottleShape,
+  warnings: string[],
+): BottleShape['collar'] {
+  const typed = value?.trim() ?? '';
+  if (typed === '' || !bottle.collar) return bottle.collar;
+  const heightMm = Number(typed);
+  if (!Number.isFinite(heightMm) || heightMm < MIN_COLLAR_HEIGHT_MM) {
+    warnings.push(
+      `The bottle's collar height "${typed}" is not a height of at least ${String(MIN_COLLAR_HEIGHT_MM)} mm; using the built-in one.`,
+    );
+    return bottle.collar;
+  }
+  const most = maxCollarHeightMm(bottle);
+  if (heightMm > most) {
+    warnings.push(
+      `The bottle's collar height ${typed} mm does not lie flat on this bottle (at most ${String(most)} mm); using the built-in one.`,
+    );
+    return bottle.collar;
+  }
+  return { heightMm };
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
@@ -156,8 +188,11 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
     ...builtIn,
     glassColor: shopColor(input.glassColor, builtIn.glassColor, 'glass colour', warnings),
     capsuleColor: shopColor(input.capsuleColor, builtIn.capsuleColor, 'capsule colour', warnings),
+    collar: shopCollar(input.collarHeight, builtIn, warnings),
   };
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
   const labelOrder = parseLabelOrder(input, warnings);
-  return { language, bottle, labelOrder, warnings };
+  // Only for the product's own bottle: the standard bottle is a fallback, not a choice.
+  const collarAllowed = bottle !== null && input.collar?.trim() === 'true';
+  return { language, bottle, collarAllowed, labelOrder, warnings };
 }

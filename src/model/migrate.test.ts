@@ -3,9 +3,18 @@ import { MIGRATIONS, migrateDesign, type Migrations } from './migrate';
 import { CURRENT_SCHEMA_VERSION } from './schema';
 
 describe('migrateDesign', () => {
-  it('has no migrations yet (version 1 is the first version)', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(1);
-    expect(Object.keys(MIGRATIONS)).toEqual([]);
+  it('version 2 added the collar label: one step from version 1', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(2);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1']);
+  });
+
+  it('a version 1 design gets the collar label, switched off', () => {
+    const upgraded = migrateDesign({ schemaVersion: 1, elements: [] }, 1);
+    expect(upgraded).toEqual({
+      schemaVersion: 2,
+      elements: [],
+      collar: { enabled: false, text: '', background: '#ffffff' },
+    });
   });
 
   it('returns a current-version design unchanged', () => {

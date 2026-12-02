@@ -215,9 +215,63 @@ describe('templates and bottles', () => {
     expect(same).toBe(start);
   });
 
+  it('applying a template keeps the collar label too', () => {
+    const start = run(createEditorState(createEmptyDesign()), addText, {
+      type: 'switchCollar',
+      enabled: true,
+    });
+    const applied = run(start, { type: 'applyTemplate', design: template() });
+    expect(design(applied).collar).toEqual(design(start).collar);
+  });
+
   it('refuses a template that is not a valid design', () => {
     const start = createEditorState(createEmptyDesign());
     const broken = { ...template(), elements: [{ id: '__proto__' }] } as unknown as Design;
     expect(run(start, { type: 'applyTemplate', design: broken })).toBe(start);
+  });
+});
+
+describe('editorReducer: the collar label', () => {
+  const withText = () => run(createEditorState(createEmptyDesign()), addText);
+
+  it("switched on, starts with the label's first text and background, as one undo step", () => {
+    const start = withText();
+    const on = run(start, { type: 'switchCollar', enabled: true });
+    expect(design(on).collar).toEqual({ enabled: true, text: 'Riesling', background: '#ffffff' });
+    expect(design(run(on, { type: 'undo' })).collar).toEqual(design(start).collar);
+  });
+
+  it('switched off and on again, keeps what the shopper typed', () => {
+    const typed = run(
+      withText(),
+      { type: 'switchCollar', enabled: true },
+      { type: 'setCollar', patch: { text: 'Cuvée Anna', background: '#7b1e3a' } },
+      { type: 'switchCollar', enabled: false },
+    );
+    expect(design(typed).collar.enabled).toBe(false);
+    const again = run(typed, { type: 'switchCollar', enabled: true });
+    expect(design(again).collar).toEqual({
+      enabled: true,
+      text: 'Cuvée Anna',
+      background: '#7b1e3a',
+    });
+  });
+
+  it('typing the collar text in a row is one undo step', () => {
+    const on = run(withText(), { type: 'switchCollar', enabled: true });
+    const typed = run(
+      on,
+      { type: 'setCollar', patch: { text: 'C' }, merge: true },
+      { type: 'setCollar', patch: { text: 'Cu' }, merge: true },
+      { type: 'setCollar', patch: { text: 'Cuv' }, merge: true },
+    );
+    expect(design(typed).collar.text).toBe('Cuv');
+    expect(design(run(typed, { type: 'undo' })).collar.text).toBe('Riesling');
+  });
+
+  it('refuses an invalid collar (too long, or not a colour)', () => {
+    const on = run(withText(), { type: 'switchCollar', enabled: true });
+    expect(run(on, { type: 'setCollar', patch: { text: 'x'.repeat(500) } })).toBe(on);
+    expect(run(on, { type: 'setCollar', patch: { background: 'red' } })).toBe(on);
   });
 });

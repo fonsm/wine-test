@@ -1,5 +1,6 @@
 // Loading the bundled fonts a design uses, before drawing it on a canvas.
 import { cssFontFamily } from '../fonts/fonts';
+import { collarTextStyle } from '../collar/defaults';
 import type { Design } from '../model/schema';
 
 /** CSS font shorthands (for document.fonts.load) of all fonts used by text elements. */
@@ -8,6 +9,11 @@ export function designFontSpecs(design: Design): string[] {
   for (const element of design.elements) {
     if (element.type !== 'text') continue;
     const { fontStyle, fontWeight, fontFamily } = element.style;
+    specs.add(`${fontStyle} ${fontWeight} 16px ${cssFontFamily(fontFamily)}`);
+  }
+  if (design.collar.enabled) {
+    // The collar's font: the label's first text's, or the default font without any text.
+    const { fontStyle, fontWeight, fontFamily } = collarTextStyle(design, design.collar.background);
     specs.add(`${fontStyle} ${fontWeight} 16px ${cssFontFamily(fontFamily)}`);
   }
   return [...specs].sort();

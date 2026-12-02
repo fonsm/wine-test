@@ -16,8 +16,7 @@
   "capsuleFinish": "foil",
   "glassGlow": "deep",
   "collar": {
-    "heightMm": 22,
-    "color": "#f7c850"
+    "heightMm": 22
   },
   "outline": [
     {

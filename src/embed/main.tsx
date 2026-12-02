@@ -32,6 +32,8 @@ function mount(host: HTMLElement): void {
       bottleId: host.dataset.bottle,
       glassColor: host.dataset.glassColor,
       capsuleColor: host.dataset.capsuleColor,
+      collar: host.dataset.collar,
+      collarHeight: host.dataset.collarHeight,
       productJson: host.querySelector('script[data-product]')?.textContent ?? null,
       labelOption: host.dataset.labelOption,
       labelValue: host.dataset.labelValue,
@@ -77,6 +79,7 @@ function mount(host: HTMLElement): void {
             themeForm={themeForm}
             language={config.language}
             initialBottleId={config.bottle?.id}
+            collarAllowed={config.collarAllowed}
           />
         </I18nProvider>
       </StrictMode>,

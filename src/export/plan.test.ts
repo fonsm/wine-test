@@ -10,7 +10,9 @@ import {
   TEXT_EXPORT_DPI,
   mmToPx,
 } from '../print/geometry';
-import { planLabelExport, type ImageSizeLookup, type PlacedItem } from './plan';
+import { planCollarExport, planLabelExport, type ImageSizeLookup, type PlacedItem } from './plan';
+import { collarBand, collarPattern } from '../collar/geometry';
+import { bottleShape } from '../templates/catalog';
 
 const noImages: ImageSizeLookup = () => null;
 
@@ -233,5 +235,88 @@ describe('planLabelExport: elements', () => {
     expect(item.box).toEqual({ x: -40, y: -55, width: 80, height: 110 });
     expect(item.frame).toEqual({ centerX: 45, centerY: 60, rotation: 0 });
     expect(item.element).toBe(frame);
+  });
+});
+
+describe('planCollarExport (page 2: the collar label)', () => {
+  const withCollar = (bottleId: string, enabled = true): Design => ({
+    ...createEmptyDesign(),
+    bottleId,
+    collar: { enabled, text: 'Cuvée Anna', background: '#7b1e3a' },
+  });
+  const box = (points: { x: number; y: number }[]) => ({
+    minX: Math.min(...points.map((p) => p.x)),
+    maxX: Math.max(...points.map((p) => p.x)),
+    minY: Math.min(...points.map((p) => p.y)),
+    maxY: Math.max(...points.map((p) => p.y)),
+  });
+
+  it('is null when the collar is switched off', () => {
+    const design = withCollar('champagne-750', false);
+    expect(
+      planCollarExport(design, bottleShape(design.bottleId), { layout: 'shop', bleed: true }),
+    ).toBeNull();
+  });
+
+  it('is null for a bottle without a collar position', () => {
+    const bottle = { ...bottleShape('champagne-750'), collar: null };
+    expect(
+      planCollarExport(withCollar('champagne-750'), bottle, { layout: 'shop', bleed: true }),
+    ).toBeNull();
+  });
+
+  for (const bleed of [true, false]) {
+    it(`shop layout, bleed ${bleed ? 'on' : 'off'}: the page is the shape plus the bleed`, () => {
+      const bottle = bottleShape('champagne-750');
+      const plan = planCollarExport(withCollar(bottle.id), bottle, { layout: 'shop', bleed });
+      if (!plan) throw new Error('no plan');
+      const band = collarBand(bottle);
+      if (!band) throw new Error('no band');
+      const pattern = collarPattern(band);
+      const grow = bleed ? BLEED_MM : 0;
+      const area = box(plan.printArea);
+      expect(area.minX).toBeCloseTo(0, 6);
+      expect(area.minY).toBeCloseTo(0, 6);
+      expect(plan.page.widthMm).toBeCloseTo(area.maxX, 6);
+      expect(plan.page.heightMm).toBeCloseTo(area.maxY, 6);
+      const cut = box(plan.cutLine);
+      expect(cut.maxX - cut.minX).toBeCloseTo(pattern.widthMm, 3);
+      expect(cut.minX).toBeGreaterThanOrEqual(grow - 1e-6);
+      // Only the printer layout draws the cut line on the paper.
+      expect(plan.drawCutLine).toBe(false);
+    });
+  }
+
+  it('printer layout: on A4 (landscape if wider), centred, with the cut line drawn', () => {
+    const bottle = bottleShape('champagne-750');
+    const plan = planCollarExport(withCollar(bottle.id), bottle, {
+      layout: 'printer',
+      bleed: true,
+    });
+    if (!plan) throw new Error('no plan');
+    expect([plan.page.widthMm, plan.page.heightMm].sort((a, b) => a - b)).toEqual([
+      A4_PAPER.widthMm,
+      A4_PAPER.heightMm,
+    ]);
+    const area = box(plan.printArea);
+    expect((area.minX + area.maxX) / 2).toBeCloseTo(plan.page.widthMm / 2, 6);
+    expect((area.minY + area.maxY) / 2).toBeCloseTo(plan.page.heightMm / 2, 6);
+    expect(plan.drawCutLine).toBe(true);
+  });
+
+  it('places the picture over the whole printed area, at the export resolution', () => {
+    const bottle = bottleShape('bordeaux-750');
+    const plan = planCollarExport(withCollar(bottle.id), bottle, { layout: 'shop', bleed: true });
+    if (!plan) throw new Error('no plan');
+    const area = box(plan.printArea);
+    expect(plan.picture).toEqual({
+      x: area.minX,
+      y: area.minY,
+      width: area.maxX - area.minX,
+      height: area.maxY - area.minY,
+    });
+    expect(plan.pixelWidth).toBe(mmToPx(plan.picture.width, EXPORT_DPI));
+    expect(plan.pixelHeight).toBe(mmToPx(plan.picture.height, EXPORT_DPI));
+    expect(plan.pattern.kind).toBe('strip');
   });
 });

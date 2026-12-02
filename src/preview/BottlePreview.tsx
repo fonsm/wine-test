@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/I18nContext';
 import type { Design } from '../model/schema';
+import { collarBand } from '../collar/geometry';
+import { drawCollarPicture } from '../collar/render';
 import { LabelRenderer, prepareDesign } from '../render/renderLabel';
 import { bottleShape } from '../templates/catalog';
 import { drawFlatPreview } from './flat';
@@ -16,6 +18,8 @@ import { labelWrap } from './wrap';
 const UPDATE_DELAY_MS = 30;
 /** Longer side of the label texture: about 220 dpi on a 90 × 120 mm label. */
 const LABEL_TEXTURE_MAX_PX = 1024;
+/** Resolution of the collar label's picture in the 3D view (sharp at preview sizes). */
+const COLLAR_TEXTURE_PX_PER_MM = 8;
 /** Resolution of the flat fallback picture, in pixels per millimetre of bottle. */
 const FLAT_PX_PER_MM = 3;
 /** Frames rendered to decide whether this device is fast enough for 3D. */
@@ -61,6 +65,8 @@ export default function BottlePreview({
     const flat = flatRef.current;
     if (!stage || !flat) return;
     const renderer = new LabelRenderer();
+    // The collar label's picture: one canvas, redrawn for each update.
+    const collarCanvas = document.createElement('canvas');
     let latest: Design | null = null;
     let measured = false;
     let revision = 0;
@@ -100,6 +106,10 @@ export default function BottlePreview({
       const viewer = viewerRef.current;
       if (viewer) {
         viewer.setLabel(image, next.labelSize);
+        const band = next.collar.enabled ? collarBand(bottle) : null;
+        viewer.setCollar(
+          band ? drawCollarPicture(collarCanvas, next, band, COLLAR_TEXTURE_PX_PER_MM) : null,
+        );
         if (!measured) {
           measured = true;
           const quality = await chooseQuality(

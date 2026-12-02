@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import type { DesignElement } from '../model/schema';
+import { bottleShape } from '../templates/catalog';
 import { createEmptyDesign } from '../model/schema';
 import { PNG_DATA_URL } from '../model/testing/fixtures';
 import { jpegHeader } from '../upload/testing/fixtures';
 import { A4_PAPER, CALIBRATION_RULER_MM, CALIBRATION_SQUARE_MM } from '../print/geometry';
 import { writeCalibrationPdf, writeLabelPdf, type RasterImage } from './pdf';
-import { planLabelExport, type LabelPlan } from './plan';
+import { planCollarExport, planLabelExport, type LabelPlan } from './plan';
 import { inspectPdf } from './testing/inspectPdf';
 
 /** Sizes in the PDF match the design within this many millimetres. */
@@ -166,6 +167,56 @@ describe('writeLabelPdf', () => {
     const pdf = await PDFDocument.load(await writeLabelPdf(plan('shop', true), rasters));
     expect(pdf.getAuthor()).toBeUndefined();
     expect(pdf.getCreator()).toBe('DL-School Wine Label Designer');
+  });
+});
+
+describe('writeLabelPdf with a collar label (page 2)', () => {
+  const design = (layout: 'shop' | 'printer') => {
+    const withCollar = {
+      ...createEmptyDesign(),
+      bottleId: 'champagne-750',
+      collar: { enabled: true, text: 'Cuvée Anna', background: '#7b1e3a' },
+    };
+    const collarPlan = planCollarExport(withCollar, bottleShape('champagne-750'), {
+      layout,
+      bleed: true,
+    });
+    if (!collarPlan) throw new Error('no collar plan');
+    return collarPlan;
+  };
+
+  for (const layout of ['shop', 'printer'] as const) {
+    it(`${layout} layout: the collar is page 2, its picture over the printed area`, async () => {
+      const collar = design(layout);
+      const bytes = await writeLabelPdf(plan(layout, true), rasters, 'Label', {
+        plan: collar,
+        raster: png,
+      });
+      const pages = await inspectPdf(bytes);
+      expect(pages).toHaveLength(2);
+      const second = pages[1];
+      expect(second?.widthMm).toBeCloseTo(collar.page.widthMm, 1);
+      expect(second?.heightMm).toBeCloseTo(collar.page.heightMm, 1);
+      expect(second?.images).toHaveLength(1);
+      const [picture] = second?.images ?? [];
+      expect(picture?.widthMm).toBeCloseTo(collar.picture.width, 1);
+      expect(picture?.heightMm).toBeCloseTo(collar.picture.height, 1);
+      expect(picture?.centerXMm).toBeCloseTo(collar.picture.x + collar.picture.width / 2, 1);
+      expect(picture?.centerYMm).toBeCloseTo(collar.picture.y + collar.picture.height / 2, 1);
+      // The printer layout shows where to cut: a thin line along the whole shape.
+      const strokes = second?.paths.filter((path) => path.operator === 'S') ?? [];
+      if (layout === 'printer') {
+        expect(strokes).toHaveLength(1);
+        expect(strokes[0]?.points.length).toBe(collar.cutLine.length + 1);
+        expect(strokes[0]?.lineWidthMm).toBeLessThan(0.3);
+      } else {
+        expect(strokes).toHaveLength(0);
+      }
+    });
+  }
+
+  it('is one page without a collar, as before', async () => {
+    expect(await inspectPdf(await writeLabelPdf(plan('shop', true), rasters))).toHaveLength(1);
   });
 });
 

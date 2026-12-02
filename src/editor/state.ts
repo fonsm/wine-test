@@ -1,5 +1,6 @@
 // Editor state: the design (with undo history) is the only document state. The selection is
 // view state and is never saved or put on the undo stack.
+import { collarDefaults } from '../collar/defaults';
 import { designSchema, type Design, type DesignElement } from '../model/schema';
 import type { LabelSize } from '../print/geometry';
 import {
@@ -49,6 +50,10 @@ export type EditorAction =
   /** Replaces the label with a template (one undo step); the chosen bottle stays. */
   | { type: 'applyTemplate'; design: Design }
   | { type: 'setBottle'; bottleId: string }
+  /** Switched on with no text yet, the collar starts with the label's text and colour. */
+  | { type: 'switchCollar'; enabled: boolean }
+  /** `merge`: typing the text becomes one undo step. */
+  | { type: 'setCollar'; patch: Partial<Omit<Design['collar'], 'enabled'>>; merge?: boolean }
   /** Replaces the design (opened from a file) and starts a fresh history. */
   | { type: 'load'; design: Design };
 
@@ -116,13 +121,34 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'redo':
       return withHistory(state, redo(state.history));
     case 'applyTemplate': {
-      const next = { ...action.design, bottleId: design.bottleId };
+      const next = { ...action.design, bottleId: design.bottleId, collar: design.collar };
       if (!designSchema.safeParse(next).success) return state;
       return withHistory(state, commit(state.history, next), null);
     }
     case 'setBottle':
       if (action.bottleId === design.bottleId) return state;
       return withHistory(state, commit(state.history, { ...design, bottleId: action.bottleId }));
+    case 'switchCollar': {
+      if (action.enabled === design.collar.enabled) return state;
+      const collar =
+        action.enabled && design.collar.text === ''
+          ? collarDefaults(design)
+          : { ...design.collar, enabled: action.enabled };
+      return withHistory(state, commit(state.history, { ...design, collar }));
+    }
+    case 'setCollar': {
+      const next = { ...design, collar: { ...design.collar, ...action.patch } };
+      if (!designSchema.safeParse(next).success) return state;
+      return withHistory(
+        state,
+        // Typing the text, or dragging the colour, each in a row is one undo step.
+        commit(
+          state.history,
+          next,
+          action.merge ? `collar:${Object.keys(action.patch).join(',')}` : undefined,
+        ),
+      );
+    }
     case 'load':
       return createEditorState(action.design);
   }

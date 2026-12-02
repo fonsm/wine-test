@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maxCollarHeightMm } from '../collar/geometry';
 import { BOTTLES, bottleShape } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
 
@@ -7,6 +8,8 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
     {
       language: undefined,
       bottleId: undefined,
+      collar: undefined,
+      collarHeight: undefined,
       glassColor: undefined,
       capsuleColor: undefined,
       productJson: null,
@@ -100,6 +103,60 @@ describe("parseEmbedConfig: the bottle's colours (set in the shop's Bottle entry
   it('does not change the built-in bottle itself', () => {
     parse({ bottleId: 'schlegel-750', glassColor: '#000000' });
     expect(bottleShape('schlegel-750').glassColor).toBe(schlegel.glassColor);
+  });
+});
+
+describe("parseEmbedConfig: the collar label (switched on in the shop's Bottle entry)", () => {
+  it('is offered only when the Bottle entry says so', () => {
+    expect(parse({ bottleId: 'champagne-750', collar: 'true' }).collarAllowed).toBe(true);
+    for (const collar of [undefined, '', 'false', 'yes', 'TRUE ']) {
+      expect(parse({ bottleId: 'champagne-750', collar }).collarAllowed, String(collar)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('is not offered without a valid bottle (the standard bottle is a fallback)', () => {
+    expect(parse({ bottleId: 'unknown', collar: 'true' }).collarAllowed).toBe(false);
+  });
+});
+
+describe("parseEmbedConfig: the collar's height (the shop's Bottle entry)", () => {
+  const champagne = bottleShape('champagne-750');
+
+  it("uses the shop's height on the built-in position", () => {
+    const config = parse({ bottleId: 'champagne-750', collarHeight: '30' });
+    expect(config.bottle?.collar).toEqual({ heightMm: 30 });
+    expect(config.bottle?.profile).toEqual(champagne.profile);
+    expect(config.warnings).toEqual([]);
+    expect(parse({ bottleId: 'champagne-750', collarHeight: '17.5' }).bottle?.collar).toEqual({
+      heightMm: 17.5,
+    });
+  });
+
+  it('keeps the built-in height without a value, without a warning', () => {
+    for (const collarHeight of [undefined, '', '  ']) {
+      const config = parse({ bottleId: 'champagne-750', collarHeight });
+      expect(config.bottle?.collar).toEqual(champagne.collar);
+      expect(config.warnings).toEqual([]);
+    }
+  });
+
+  it('keeps the built-in height for a value that is not a height, and says so', () => {
+    for (const collarHeight of ['abc', '0', '-5', '5']) {
+      const config = parse({ bottleId: 'champagne-750', collarHeight });
+      expect(config.bottle?.collar, collarHeight).toEqual(champagne.collar);
+      expect(config.warnings.join('\n'), collarHeight).toContain('collar height');
+    }
+  });
+
+  it('keeps the built-in height when the collar would not lie flat, and names the most that fits', () => {
+    const bordeaux = bottleShape('bordeaux-750');
+    const config = parse({ bottleId: 'bordeaux-750', collarHeight: '30' });
+    expect(config.bottle?.collar).toEqual(bordeaux.collar);
+    const warning = config.warnings.join('\n');
+    expect(warning).toContain('collar height');
+    expect(warning).toContain(String(Math.floor(maxCollarHeightMm(bordeaux) * 10) / 10));
   });
 });
 
