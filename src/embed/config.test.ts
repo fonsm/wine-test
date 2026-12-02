@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { maxCollarHeightMm } from '../collar/geometry';
+import { LABEL_HEIGHT_MM, LABEL_WIDTH_MM } from '../print/geometry';
 import { BOTTLES, bottleShape } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
 
@@ -10,6 +11,9 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
       bottleId: undefined,
       collar: undefined,
       collarHeight: undefined,
+      // The shop sends the bottle's label size (its own tests below).
+      labelWidth: '90',
+      labelHeight: '120',
       glassColor: undefined,
       capsuleColor: undefined,
       productJson: null,
@@ -157,6 +161,40 @@ describe("parseEmbedConfig: the collar's height (the shop's Bottle entry)", () =
     const warning = config.warnings.join('\n');
     expect(warning).toContain('collar height');
     expect(warning).toContain(String(Math.floor(maxCollarHeightMm(bordeaux) * 10) / 10));
+  });
+});
+
+describe("parseEmbedConfig: the label size (the shop's Bottle entry)", () => {
+  it("uses the bottle's label size", () => {
+    const config = parse({ bottleId: 'champagne-750', labelWidth: '100', labelHeight: '95.5' });
+    expect(config.labelSize).toEqual({ widthMm: 100, heightMm: 95.5 });
+    expect(config.warnings).toEqual([]);
+  });
+
+  it('uses the standard size, with a warning, when it is missing', () => {
+    const config = parse({
+      bottleId: 'champagne-750',
+      labelWidth: undefined,
+      labelHeight: undefined,
+    });
+    expect(config.labelSize).toEqual({ widthMm: LABEL_WIDTH_MM, heightMm: LABEL_HEIGHT_MM });
+    expect(config.warnings.join('\n')).toContain('label size');
+  });
+
+  it('uses the standard size, and says why, when it is incomplete or out of range', () => {
+    for (const [labelWidth, labelHeight] of [
+      ['100', ''],
+      ['abc', '100'],
+      ['10', '100'],
+      ['100', '500'],
+    ]) {
+      const config = parse({ bottleId: 'champagne-750', labelWidth, labelHeight });
+      expect(config.labelSize, `${String(labelWidth)} × ${String(labelHeight)}`).toEqual({
+        widthMm: LABEL_WIDTH_MM,
+        heightMm: LABEL_HEIGHT_MM,
+      });
+      expect(config.warnings.join('\n')).toContain('label size');
+    }
   });
 });
 

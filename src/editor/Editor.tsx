@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { DEFAULT_FONT_FAMILY } from '../fonts/fonts';
 import { useT } from '../i18n/I18nContext';
+import type { LabelSize } from '../print/geometry';
 import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
 import { ExportPanel } from '../export/ExportPanel';
 import { DesignFileControls } from '../model/DesignFileControls';
@@ -12,6 +13,7 @@ import type { CleanImage } from '../upload/types';
 import './editor.css';
 import { blobToDataUrl, newId } from './ids';
 import { LabelCanvas } from './LabelCanvas';
+import { resizeLabel } from './operations';
 import { LabelSizePanel } from './LabelSizePanel';
 import { LayersPanel } from './LayersPanel';
 import type { ElementPatch } from './operations';
@@ -49,6 +51,8 @@ interface EditorProps {
   fixedBottle?: boolean;
   /** The collar label may be offered (the shop switches it on per bottle; standalone always). */
   collarAllowed?: boolean;
+  /** The label size is set from outside (the shop's bottle): no size choice. */
+  fixedLabelSize?: LabelSize | null;
 }
 
 export function Editor({
@@ -58,6 +62,7 @@ export function Editor({
   labelSave = null,
   fixedBottle = false,
   collarAllowed = true,
+  fixedLabelSize = null,
 }: EditorProps) {
   const t = useT();
   const design = state.history.present;
@@ -206,7 +211,13 @@ export function Editor({
         <GalleryPanel
           design={design}
           onApplyTemplate={(id) => {
-            dispatch({ type: 'applyTemplate', design: templateDesign(id) });
+            // A fixed size (the shop's bottle) stays; the template's elements keep their place
+            // relative to the centre, as when the size changes.
+            const template = templateDesign(id);
+            dispatch({
+              type: 'applyTemplate',
+              design: fixedLabelSize ? resizeLabel(template, fixedLabelSize) : template,
+            });
           }}
           onPickBottle={
             fixedBottle
@@ -216,12 +227,14 @@ export function Editor({
                 }
           }
         />
-        <LabelSizePanel
-          size={design.labelSize}
-          onChange={(size, merge) => {
-            dispatch({ type: 'resizeLabel', size, merge });
-          }}
-        />
+        {!fixedLabelSize && (
+          <LabelSizePanel
+            size={design.labelSize}
+            onChange={(size, merge) => {
+              dispatch({ type: 'resizeLabel', size, merge });
+            }}
+          />
+        )}
         {collarAllowed && bottleShape(design.bottleId).collar && (
           <CollarPanel
             collar={design.collar}
@@ -246,10 +259,12 @@ export function Editor({
         <DesignFileControls
           design={design}
           onLoad={(loaded) => {
-            // A fixed bottle (the shop's product) stays, whatever bottle the file was made for.
+            // A fixed bottle and label size (the shop's product) stay, whatever the file was made
+            // for.
+            const kept = fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded;
             dispatch({
               type: 'load',
-              design: fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded,
+              design: fixedLabelSize ? resizeLabel(kept, fixedLabelSize) : kept,
             });
           }}
         />

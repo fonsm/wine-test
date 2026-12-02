@@ -7,6 +7,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { App } from '../App';
 import type { Language } from '../i18n';
+import type { LabelSize } from '../print/geometry';
 import type { Design } from '../model/schema';
 import { LazyBottlePreview } from '../preview/LazyBottlePreview';
 import { useT } from '../i18n/I18nContext';
@@ -20,6 +21,8 @@ interface LabelOptionProps {
   initialBottleId?: string;
   /** The shop offers the collar label for this product's bottle. */
   collarAllowed?: boolean;
+  /** The label size set by the product's bottle. */
+  labelSize?: LabelSize | null;
 }
 
 export function LabelOption({
@@ -27,6 +30,7 @@ export function LabelOption({
   language,
   initialBottleId,
   collarAllowed = false,
+  labelSize = null,
 }: LabelOptionProps) {
   const t = useT();
   const noticeId = useId();
@@ -181,6 +185,7 @@ export function LabelOption({
                 initialBottleId={initialBottleId}
                 labelSave={{ start: startSave }}
                 collarAllowed={collarAllowed}
+                labelSize={labelSize}
               />
             </div>
           </div>
