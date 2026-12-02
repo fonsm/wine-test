@@ -7,6 +7,7 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
     {
       language: undefined,
       bottleId: undefined,
+      collar: undefined,
       glassColor: undefined,
       capsuleColor: undefined,
       productJson: null,
@@ -100,6 +101,21 @@ describe("parseEmbedConfig: the bottle's colours (set in the shop's Bottle entry
   it('does not change the built-in bottle itself', () => {
     parse({ bottleId: 'schlegel-750', glassColor: '#000000' });
     expect(bottleShape('schlegel-750').glassColor).toBe(schlegel.glassColor);
+  });
+});
+
+describe("parseEmbedConfig: the collar label (switched on in the shop's Bottle entry)", () => {
+  it('is offered only when the Bottle entry says so', () => {
+    expect(parse({ bottleId: 'champagne-750', collar: 'true' }).collarAllowed).toBe(true);
+    for (const collar of [undefined, '', 'false', 'yes', 'TRUE ']) {
+      expect(parse({ bottleId: 'champagne-750', collar }).collarAllowed, String(collar)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('is not offered without a valid bottle (the standard bottle is a fallback)', () => {
+    expect(parse({ bottleId: 'unknown', collar: 'true' }).collarAllowed).toBe(false);
   });
 });
 

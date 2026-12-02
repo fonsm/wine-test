@@ -25,6 +25,8 @@ interface AppProps {
   initialBottleId?: string;
   /** "Save label" in the shop's popup (embedded only; AGENTS.md, "Order upload"). */
   labelSave?: LabelSave | null;
+  /** The collar label may be offered: standalone always, embedded when the shop says so. */
+  collarAllowed?: boolean;
 }
 
 export function App({
@@ -32,6 +34,7 @@ export function App({
   embedded = false,
   initialBottleId,
   labelSave = null,
+  collarAllowed = !embedded,
 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Lives here, not in the editor: kept across language switches and shared with other views.
@@ -52,6 +55,7 @@ export function App({
       dispatch={dispatch}
       labelSave={embedded ? labelSave : null}
       fixedBottle={embedded}
+      collarAllowed={collarAllowed}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
   );

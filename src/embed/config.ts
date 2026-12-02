@@ -23,6 +23,8 @@ export interface EmbedInput {
   /** data-glass-color, data-capsule-color: the shop's colours (#rrggbb), or none. */
   glassColor: string | undefined;
   capsuleColor: string | undefined;
+  /** data-collar: "true" when the Bottle entry offers a collar label (a yes/no field). */
+  collar: string | undefined;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -55,6 +57,8 @@ export interface EmbedConfig {
   language: Language;
   /** The product's bottle, or null: then the standard bottle. */
   bottle: BottleShape | null;
+  /** The shopper may add a collar label (the shop's Bottle entry switches it on). */
+  collarAllowed: boolean;
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -159,5 +163,7 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
   };
   const language = detectLanguage(input.language ? [input.language, ...preferred] : preferred);
   const labelOrder = parseLabelOrder(input, warnings);
-  return { language, bottle, labelOrder, warnings };
+  // Only for the product's own bottle: the standard bottle is a fallback, not a choice.
+  const collarAllowed = bottle !== null && input.collar?.trim() === 'true';
+  return { language, bottle, collarAllowed, labelOrder, warnings };
 }

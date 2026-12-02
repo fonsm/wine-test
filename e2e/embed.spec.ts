@@ -30,7 +30,7 @@ const CONTENT_TYPES: Record<string, string> = {
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
 async function openShop(
   page: Page,
-  { withoutBottle = false } = {},
+  { withoutBottle = false, collar = false } = {},
 ): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
@@ -74,6 +74,15 @@ async function openShop(
       document.addEventListener('readystatechange', () => {
         const host = document.querySelector('[data-wine-label-designer]');
         if (document.readyState === 'interactive' && host) host.setAttribute('data-bottle', '');
+      });
+    });
+  }
+  if (collar) {
+    // The product's Bottle entry offers the collar label (its yes/no field).
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        const host = document.querySelector('[data-wine-label-designer]');
+        if (document.readyState === 'interactive' && host) host.setAttribute('data-collar', 'true');
       });
     });
   }
@@ -144,6 +153,23 @@ test('opening a design file for another bottle keeps the standard bottle', async
   });
   await expect(page.getByTestId('design-file-status')).toBeVisible();
   await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
+});
+
+test('offers the collar label only when the shop switches it on for the bottle', async ({
+  page,
+}) => {
+  const collar = () => popup(page).getByRole('region', { name: de('editor:collar.title') });
+  await openShop(page);
+  await openPopup(page);
+  await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
+    timeout: 20_000,
+  });
+  await expect(collar()).toHaveCount(0);
+
+  await openShop(page, { collar: true });
+  await openPopup(page);
+  await expect(collar()).toBeVisible({ timeout: 20_000 });
+  await expect(collar().getByRole('checkbox')).not.toBeChecked();
 });
 
 test("the shop theme's CSS does not change the app", async ({ page }) => {

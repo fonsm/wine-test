@@ -18,9 +18,16 @@ interface LabelOptionProps {
   themeForm: ThemeForm;
   language: Language;
   initialBottleId?: string;
+  /** The shop offers the collar label for this product's bottle. */
+  collarAllowed?: boolean;
 }
 
-export function LabelOption({ themeForm, language, initialBottleId }: LabelOptionProps) {
+export function LabelOption({
+  themeForm,
+  language,
+  initialBottleId,
+  collarAllowed = false,
+}: LabelOptionProps) {
   const t = useT();
   const noticeId = useId();
   const titleId = useId();
@@ -173,6 +180,7 @@ export function LabelOption({ themeForm, language, initialBottleId }: LabelOptio
                 language={language}
                 initialBottleId={initialBottleId}
                 labelSave={{ start: startSave }}
+                collarAllowed={collarAllowed}
               />
             </div>
           </div>

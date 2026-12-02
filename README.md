@@ -77,6 +77,7 @@ The shop's product page needs one element, directly below the theme's variant pi
   data-bottle="schlegel-750"
   data-glass-color="#3d4019"
   data-capsule-color="#ecebe7"
+  data-collar="true"
 >
   <script type="application/json" data-product>
     { "options": ["Label"], "variants": [{ "id": 101, "options": ["Original label"] }, …] }
@@ -89,6 +90,7 @@ The shop's product page needs one element, directly below the theme's variant pi
 - `data-label-option`, `data-label-value`, `data-original-value` and the `data-product` script: the product option for the label, its values with and without a personalised label, and the product's options and variants (see "Orders" below). Required: without them, or if they do not fit the product (no such option, or no variant with one of the values), the block shows nothing and logs a console warning.
 - `data-bottle`: **the product's bottle**, one of the app's built-in bottles by its id: `bordeaux-750`, `burgundy-750`, `champagne-750`, `schlegel-750` or `sparkling-750` (the files in `src/templates/data/bottles/`). It comes from the shop's **Bottle** entry that the product's metafield `custom.bottle` links to: its field `shape`, a single line text with one of these ids, typed exactly (Shopify offers no preset choices in a metaobject; the app checks the id). So the shop shows exactly the bottle of the standalone app, including measured outlines (decided by the project owner on 2026-12-01; until then the shop typed its bottles into a `bottle` metaobject). A new bottle is added to the app, ideally from the glass maker's technical drawing. The bottle is chosen on the product in the shop admin, so the popup offers **no bottle choice** (decided by the project owner on 2026-11-30; the standalone app keeps it). Without a bottle, or with an unknown id, the app uses the standard bottle and logs a console warning that lists the valid ids.
 - `data-glass-color`, `data-capsule-color` (optional): the bottle's colours as `#rrggbb`, from the same Bottle entry, so one shape serves products in several colours (decided by the project owner on 2026-12-01). The shape always stays the built-in one. An empty colour keeps the built-in colour; an invalid one too, with a console warning.
+- `data-collar` (optional): `true` offers the shopper a collar label for this product (the Bottle entry's yes/no field `collar`, decided by the project owner on 2026-12-02). Anything else, or a missing or unknown bottle, offers none.
 
 In a theme app extension, the block's Liquid writes this from the product and its metafields. A short sketch below; the working block, with the field keys of the test store, is `extensions/wine-label-designer/blocks/wine_label_designer.liquid` in the Shopify app repository [`wine-label-wizard-shopify`](https://github.com/fonsm/wine-label-wizard-shopify):
 
@@ -101,7 +103,8 @@ In a theme app extension, the block's Liquid writes this from the product and it
      data-original-value="{{ block.settings.original_value }}"
      data-bottle="{{ bottle.shape.value | escape }}"
      data-glass-color="{{ bottle.glass_color.value | escape }}"
-     data-capsule-color="{{ bottle.capsule_color.value | escape }}">
+     data-capsule-color="{{ bottle.capsule_color.value | escape }}"
+     data-collar="{{ bottle.collar.value | escape }}">
   <script type="application/json" data-product>
     {"options": {{ product.options | json }}, "variants": [{%- for v in product.variants -%}
       {"id": {{ v.id }}, "options": {{ v.options | json }}}{%- unless forloop.last -%},{%- endunless -%}
@@ -179,7 +182,7 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 ### Collar label
 
 - **Where:** every bottle has a collar position just below the capsule (`collar.heightMm` in its data file); the band covers the capsule's lower edge by 1.5 mm and stands 0.7 mm off the glass.
-- **In the editor:** the section "Collar label" below the label size, a switch that is **off by default** (decided by the project owner on 2026-12-02), so the flow is unchanged for everyone else. Switched on with no text yet, it starts with the label's first text (its first line) and the label's background colour (the topmost unrotated, opaque rectangle covering the whole label, otherwise white); switched off and on again, it keeps what was typed. Its font is the label's first text's; its text colour is that text's colour if readable on the background (WCAG 4.5:1), otherwise black or white. Embedded, the shop decides per bottle whether the collar is offered (see "Shopify").
+- **In the editor:** the section "Collar label" below the label size, a switch that is **off by default** (decided by the project owner on 2026-12-02), so the flow is unchanged for everyone else. Switched on with no text yet, it starts with the label's first text (its first line) and the label's background colour (the topmost unrotated, opaque rectangle covering the whole label, otherwise white); switched off and on again, it keeps what was typed. Its font is the label's first text's; its text colour is that text's colour if readable on the background (WCAG 4.5:1), otherwise black or white. Embedded, the shop decides per Bottle entry whether the collar is offered (`data-collar`, see "Embedding in a shop page").
 - **Design file:** schema version 2 adds `collar { enabled, text, background }`; version 1 files open with the collar off.
 - **3D preview:** the band shows the collar's colour and its text centred on the front (the text stays within the front 110° of the neck). The flat fallback preview does not show the collar.
 - **Print (page 2 of the label PDF):** the flat shape is calculated from the bottle (`src/collar/geometry.ts`): on a cylindrical neck (Bordeaux, Burgundy) a **straight strip**, on a cone (Champagne, Sekt, Schlegel) a **curved band**, the cone rolled out flat, so it lies flat without creases. It wraps once around the neck plus a 5 mm overlap at the back. On a curved band the text follows the arc. Print-shop layout: the page is the shape plus bleed (the shop needs the shape as a cutting die, see "Open issues"); printer layout: on A4 with a thin cut line. The order upload sends this same PDF, so the collar reaches the shop without any change to the cart or the Flow workflow (decided by the project owner on 2026-12-02; the collar is included in the personalised label's price).
