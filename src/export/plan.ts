@@ -227,8 +227,11 @@ export interface CollarPlan {
   cutLine: Point[];
   /** The printed area (the shape plus the bleed): the picture is cut off outside it. */
   printArea: Point[];
-  /** Only the printer layout draws the cut line (a curved shape has no crop marks). */
-  drawCutLine: boolean;
+  /**
+   * How the cut line is drawn (a curved shape has no crop marks). "print": a thin black line on
+   * A4, to cut by hand. "die": for a print shop, the die line in its own spot colour.
+   */
+  cutLineStyle: 'print' | 'die';
   /** The collar's picture covers the printed area's box... */
   picture: Rect;
   /** ...at the export resolution. */
@@ -275,7 +278,7 @@ export function planCollarExport(
     origin,
     cutLine: shift(patternOutline(pattern, 0), origin.x, origin.y),
     printArea: shift(grown, origin.x, origin.y),
-    drawCutLine: options.layout === 'printer',
+    cutLineStyle: options.layout === 'printer' ? 'print' : 'die',
     picture,
     pixelWidth: mmToPx(width, EXPORT_DPI),
     pixelHeight: mmToPx(height, EXPORT_DPI),

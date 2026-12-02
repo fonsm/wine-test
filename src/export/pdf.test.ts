@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import type { DesignElement } from '../model/schema';
 import { bottleShape } from '../templates/catalog';
 import { createEmptyDesign } from '../model/schema';
@@ -203,17 +203,46 @@ describe('writeLabelPdf with a collar label (page 2)', () => {
       expect(picture?.heightMm).toBeCloseTo(collar.picture.height, 1);
       expect(picture?.centerXMm).toBeCloseTo(collar.picture.x + collar.picture.width / 2, 1);
       expect(picture?.centerYMm).toBeCloseTo(collar.picture.y + collar.picture.height / 2, 1);
-      // The printer layout shows where to cut: a thin line along the whole shape.
+      // Both show where to cut, one thin line along the whole shape: on A4 to cut by hand, for a
+      // print shop as the die line.
       const strokes = second?.paths.filter((path) => path.operator === 'S') ?? [];
-      if (layout === 'printer') {
-        expect(strokes).toHaveLength(1);
-        expect(strokes[0]?.points.length).toBe(collar.cutLine.length + 1);
-        expect(strokes[0]?.lineWidthMm).toBeLessThan(0.3);
-      } else {
-        expect(strokes).toHaveLength(0);
-      }
+      expect(strokes).toHaveLength(1);
+      expect(strokes[0]?.points.length).toBe(collar.cutLine.length + 1);
+      expect(strokes[0]?.lineWidthMm).toBeLessThan(0.3);
     });
   }
+
+  it("print shop: the die line is in the spot colour 'CutContour', overprinting", async () => {
+    const bytes = await writeLabelPdf(plan('shop', true), rasters, 'Label', {
+      plan: design('shop'),
+      raster: png,
+    });
+    const pdf = await PDFDocument.load(bytes);
+    const page = pdf.getPages()[1];
+    const resources = page?.node.Resources();
+    const colorSpaces = resources?.lookup(PDFName.of('ColorSpace'), PDFDict);
+    const spaces = colorSpaces?.entries().map(([, value]) => pdf.context.lookup(value)) ?? [];
+    const separation = spaces.find((space) => space instanceof PDFArray);
+    if (!(separation instanceof PDFArray)) throw new Error('no spot colour');
+    expect(separation.get(0)).toBe(PDFName.of('Separation'));
+    expect(separation.get(1)).toBe(PDFName.of('CutContour'));
+    // Overprint, so the line never leaves a white gap in the printed picture.
+    const states = resources?.lookup(PDFName.of('ExtGState'), PDFDict);
+    const overprint = states
+      ?.entries()
+      .map(([, value]) => pdf.context.lookup(value, PDFDict))
+      .find((state) => state.get(PDFName.of('OP')) === PDFBool.True);
+    expect(overprint).toBeDefined();
+  });
+
+  it('on A4 the cut line is plain black, to cut by hand', async () => {
+    const bytes = await writeLabelPdf(plan('printer', true), rasters, 'Label', {
+      plan: design('printer'),
+      raster: png,
+    });
+    const page = (await PDFDocument.load(bytes)).getPages()[1];
+    expect(page?.node.Resources()?.get(PDFName.of('ColorSpace'))).toBeUndefined();
+  });
 
   it('is one page without a collar, as before', async () => {
     expect(await inspectPdf(await writeLabelPdf(plan('shop', true), rasters))).toHaveLength(1);
