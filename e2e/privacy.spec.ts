@@ -1,6 +1,13 @@
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
-import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
+import {
+  DESIGN_INPUT,
+  IMAGE_INPUT,
+  captureDownloads,
+  chooseFile,
+  download,
+  openLayers,
+} from './helpers';
 import { appSources, privacyProblems, recordRequests, type RecordedRequest } from './privacy';
 
 const { t } = createI18n('en');
@@ -185,6 +192,7 @@ test("full flow: only the app's own files are loaded, nothing about the user is 
     .getByRole('group', { name: t('templates:templates') })
     .getByRole('button', { name: t('templates:templateNames.classic') })
     .click();
+  await openLayers(page);
   const layers = page.getByRole('list', { name: t('editor:layers') });
   await layers.getByRole('button', { name: 'Spätburgunder' }).click();
   await page.getByLabel(t('editor:fields.text'), { exact: true }).fill(USER_TEXT);

@@ -6,7 +6,14 @@ import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { serializeDesign } from '../src/model/serialize';
 import { sampleDesign } from '../src/model/testing/fixtures';
-import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, download } from './helpers';
+import {
+  DESIGN_INPUT,
+  IMAGE_INPUT,
+  captureDownloads,
+  chooseFile,
+  download,
+  openLayers,
+} from './helpers';
 import { privacyProblems, recordRequests, type AllowedSource } from './privacy';
 
 const SHOP = 'https://wine-shop.example';
@@ -433,6 +440,7 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
     .getByRole('group', { name: de('templates:templates') })
     .getByRole('button', { name: de('templates:templateNames.classic') })
     .click();
+  await openLayers(page);
   const layers = page.getByRole('list', { name: de('editor:layers') });
   await layers.getByRole('button', { name: 'Spätburgunder' }).click();
   await page.getByLabel(de('editor:fields.text'), { exact: true }).fill(USER_TEXT);
@@ -498,6 +506,7 @@ async function makeLabel(page: Page) {
     .getByRole('group', { name: de('templates:templates') })
     .getByRole('button', { name: de('templates:templateNames.classic') })
     .click();
+  await openLayers(page);
   const layers = page.getByRole('list', { name: de('editor:layers') });
   await layers.getByRole('button', { name: 'Spätburgunder' }).click();
   await page.getByLabel(de('editor:fields.text'), { exact: true }).fill(USER_TEXT);
@@ -668,6 +677,7 @@ test.describe('personalised label in a popup', () => {
     // "Edit label" opens the popup again, with the design kept; closing it keeps the label.
     await editButton(page).click();
     await expect(popup(page)).toBeVisible();
+    await openLayers(page);
     await expect(
       popup(page)
         .getByRole('list', { name: de('editor:layers') })
@@ -750,6 +760,7 @@ test.describe('personalised label in a popup', () => {
     await expect(deleteButton).toBeDisabled();
 
     // With an element selected and the focus on a button: Escape closes the popup.
+    await openLayers(page);
     await popup(page)
       .getByRole('list', { name: de('editor:layers') })
       .getByRole('button', { name: USER_TEXT })

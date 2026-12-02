@@ -8,6 +8,7 @@ import {
   addTextElement,
   deleteElement,
   normalizeRotation,
+  moveElementTo,
   reorderElement,
   resizeLabel,
   updateElement,
@@ -155,6 +156,27 @@ describe('deleteElement', () => {
       assets: { ...sampleDesign().assets, extra: { dataUrl: JPEG_DATA_URL } },
     };
     expect(Object.keys(deleteElement(design, 'frame').assets)).toContain('extra');
+  });
+});
+
+describe('moveElementTo (drag-and-drop in the layers panel; index 0 = back)', () => {
+  it('moves an element to any position, the others keep their order', () => {
+    const start = ids(sampleDesign());
+    const last = start.length - 1;
+    const first = start[0] ?? '';
+    const moved = ids(moveElementTo(sampleDesign(), first, last));
+    expect(moved).toEqual([...start.slice(1), first]);
+    const back = ids(moveElementTo(sampleDesign(), start[last] ?? '', 0));
+    expect(back).toEqual([start[last], ...start.slice(0, last)]);
+  });
+
+  it('keeps the design unchanged for the same place, an unknown id or a place outside', () => {
+    const design = sampleDesign();
+    const first = design.elements[0]?.id ?? '';
+    expect(moveElementTo(design, first, 0)).toBe(design);
+    expect(moveElementTo(design, 'nope', 1)).toBe(design);
+    expect(moveElementTo(design, first, -1)).toBe(design);
+    expect(moveElementTo(design, first, design.elements.length)).toBe(design);
   });
 });
 
