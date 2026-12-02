@@ -5,8 +5,10 @@ import type { Design } from '../model/schema';
 import { CALIBRATION_RULER_MM, CALIBRATION_SQUARE_MM, EXPORT_DPI } from '../print/geometry';
 import { cachedImage } from '../render/images';
 import { LabelRenderer, prepareDesign } from '../render/renderLabel';
-import { writeCalibrationPdf, writeLabelPdf, type RasterImage } from './pdf';
-import { planLabelExport, type ExportOptions, type PlacedItem } from './plan';
+import { drawCollarArtwork } from '../collar/render';
+import { bottleShape } from '../templates/catalog';
+import { writeCalibrationPdf, writeLabelPdf, type CollarPage, type RasterImage } from './pdf';
+import { planCollarExport, planLabelExport, type ExportOptions, type PlacedItem } from './plan';
 
 /** JPEG quality for resampled photos: no visible loss in print. */
 const JPEG_QUALITY = 0.92;
@@ -97,7 +99,29 @@ export async function createLabelPdf(
   const lowResolutionImages = plan.items.filter(
     (item) => item.kind === 'image' && Math.min(item.dpi.x, item.dpi.y) < EXPORT_DPI - 0.5,
   ).length;
-  return { bytes: await writeLabelPdf(plan, rasters, title), lowResolutionImages };
+  // Page 2: the collar label, if switched on (and the bottle has a collar position).
+  const collarPlan = planCollarExport(design, bottleShape(design.bottleId), options);
+  let collar: CollarPage | null = null;
+  if (collarPlan) {
+    const canvas = drawCollarArtwork(
+      document.createElement('canvas'),
+      design,
+      collarPlan.pattern,
+      {
+        x: collarPlan.picture.x - collarPlan.origin.x,
+        y: collarPlan.picture.y - collarPlan.origin.y,
+        width: collarPlan.picture.width,
+        height: collarPlan.picture.height,
+      },
+      collarPlan.pixelWidth,
+      collarPlan.pixelHeight,
+    );
+    collar = {
+      plan: collarPlan,
+      raster: { format: 'png', bytes: await canvasBytes(canvas, 'png') },
+    };
+  }
+  return { bytes: await writeLabelPdf(plan, rasters, title, collar), lowResolutionImages };
 }
 
 export function createCalibrationPdf(t: TFunction): Promise<Uint8Array> {

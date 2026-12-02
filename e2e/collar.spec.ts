@@ -2,7 +2,8 @@
 // and colour, its text and colour editable; the rest of the editor stays as it was.
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
-import { sameBytes, screenshotBytes } from './helpers';
+import { captureDownloads, download, sameBytes, screenshotBytes } from './helpers';
+import { inspectPdf } from '../src/export/testing/inspectPdf';
 
 const { t } = createI18n('en');
 
@@ -15,6 +16,7 @@ const collarText = (page: Page) =>
 const collarColor = (page: Page) => collarSection(page).getByLabel(t('editor:collar.background'));
 
 test.beforeEach(async ({ page }) => {
+  await captureDownloads(page);
   await page.goto('/');
   await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
     timeout: 20_000,
@@ -79,4 +81,30 @@ test('shows the collar on the bottle in the preview, and hides it when switched 
   await expect.poll(revision).toBeGreaterThan(shownWithCollar);
   // A 3D picture is not always identical to the byte: it is enough that the collar is gone.
   expect(sameBytes(await screenshotBytes(canvas), withCollar)).toBe(false);
+});
+
+test('the label PDF has the collar on page 2, cut to its shape', async ({ page }) => {
+  await page
+    .getByRole('group', { name: t('templates:bottles') })
+    .getByRole('button', {
+      name: t('templates:bottleNames.champagne-750'),
+    })
+    .click();
+  await templates(page)
+    .getByRole('button', { name: t('templates:templateNames.classic') })
+    .click();
+  await collarSwitch(page).check();
+  // Print-shop layout with bleed, as the shop's order uses.
+  await page.getByRole('radio', { name: t('export:layout.shop') }).check();
+  const pages = await inspectPdf((await download(page, t('export:download'))).bytes);
+  expect(pages).toHaveLength(2);
+  const collar = pages[1];
+  expect(collar?.images).toHaveLength(1);
+  // The curved band of the Champagne bottle: wider than tall, about the neck's circumference.
+  expect(collar?.widthMm).toBeGreaterThan(120);
+  expect(collar?.heightMm).toBeLessThan(collar?.widthMm ?? 0);
+
+  // Switched off: one page, as before.
+  await collarSwitch(page).uncheck();
+  expect(await inspectPdf((await download(page, t('export:download'))).bytes)).toHaveLength(1);
 });

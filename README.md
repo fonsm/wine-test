@@ -13,10 +13,11 @@ Everything runs in your browser. There is no backend, no account, no analytics a
 
 1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with four bundled fonts, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
 2. **Start from a template** (Classic, Elegant, Modern, or empty) and **pick a bottle** (Bordeaux, Burgundy, Champagne, Schlegel, Sparkling).
-3. **See it on the bottle** in a live 3D preview, or a flat preview if 3D is not available.
-4. **Save and open designs** as `.json` files on your device.
-5. **Print**: a PDF at true size, for your own printer (A4 with crop marks) or for a print shop (label size with bleed), plus a calibration page to check the printer's scale.
-6. **German or English**, following the browser language, with a switch.
+3. **Add a collar label** (optional, off by default): a band around the neck with one short text on a background colour. Switched on, it starts with the label's first text and background colour, in the label's font; text and colour can be changed. See "Collar label".
+4. **See it on the bottle** in a live 3D preview, or a flat preview if 3D is not available.
+5. **Save and open designs** as `.json` files on your device.
+6. **Print**: a PDF at true size, for your own printer (A4 with crop marks) or for a print shop (label size with bleed), with the collar label on page 2 if it is switched on, plus a calibration page to check the printer's scale.
+7. **German or English**, following the browser language, with a switch.
 
 ## Requirements
 
@@ -175,6 +176,14 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 | 22  | Bundle size and first load                                                                        | `scripts/check-bundle-size.mjs` (in the build, CI), `e2e/first-load.spec.ts`                                                                                       | Part C step 2                                                                                        |
 | 23  | Prints and looks right on real hardware                                                           | —                                                                                                                                                                  | MANUAL-TEST.md Parts A–D                                                                             |
 
+### Collar label
+
+- **Where:** every bottle has a collar position just below the capsule (`collar.heightMm` in its data file); the band covers the capsule's lower edge by 1.5 mm and stands 0.7 mm off the glass.
+- **In the editor:** the section "Collar label" below the label size, a switch that is **off by default** (decided by the project owner on 2026-12-02), so the flow is unchanged for everyone else. Switched on with no text yet, it starts with the label's first text (its first line) and the label's background colour (the topmost unrotated, opaque rectangle covering the whole label, otherwise white); switched off and on again, it keeps what was typed. Its font is the label's first text's; its text colour is that text's colour if readable on the background (WCAG 4.5:1), otherwise black or white. Embedded, the shop decides per bottle whether the collar is offered (see "Shopify").
+- **Design file:** schema version 2 adds `collar { enabled, text, background }`; version 1 files open with the collar off.
+- **3D preview:** the band shows the collar's colour and its text centred on the front (the text stays within the front 110° of the neck). The flat fallback preview does not show the collar.
+- **Print (page 2 of the label PDF):** the flat shape is calculated from the bottle (`src/collar/geometry.ts`): on a cylindrical neck (Bordeaux, Burgundy) a **straight strip**, on a cone (Champagne, Sekt, Schlegel) a **curved band**, the cone rolled out flat, so it lies flat without creases. It wraps once around the neck plus a 5 mm overlap at the back. On a curved band the text follows the arc. Print-shop layout: the page is the shape plus bleed (the shop needs the shape as a cutting die, see "Open issues"); printer layout: on A4 with a thin cut line. The order upload sends this same PDF, so the collar reaches the shop without any change to the cart or the Flow workflow (decided by the project owner on 2026-12-02; the collar is included in the personalised label's price).
+
 ### Orders: the personalised label
 
 Decided by the project owner on 2026-11-29 and changed to the theme's own form on 2026-11-30 (AGENTS.md, "Order upload"; the tests that led to it: [SHOPIFY-ORDER-TEST.md](SHOPIFY-ORDER-TEST.md), [SHOPIFY-FORM-TEST.md](SHOPIFY-FORM-TEST.md) and [SHOPIFY-VARIANT-TEST.md](SHOPIFY-VARIANT-TEST.md)). The theme's own variant picker and "Add to cart" stay; the app adds a small block directly below the picker (decided by the owner on 2026-11-30, in place of a checkbox).
@@ -306,3 +315,4 @@ Things that are known and not done yet, roughly by importance:
 22. **Solved on 2026-11-30: the theme's own "Add to cart"** now sends the label: the app attaches the PDF to the theme's form (see "Orders").
 23. **Solved on 2026-11-30: the variant picker.** The theme's form sends the variant the shopper picked; the app selects the personalised one.
 24. **Order flow tested in the development store on 2026-11-29**, by the project owner: the designer's "Add label to cart" button added the product with the label PDF; the test order (Bogus Gateway) showed **Label PDF** with a link to the PDF, and the Flow workflow put `order-<number>-label.pdf` into Content → Files. Before that, the fake shop page (`e2e/embed.spec.ts`) and a console script (SHOPIFY-ORDER-TEST.md). Still open: a theme other than Horizon, phones, and the items above (21–23). Note for testing: a running `shopify app dev` does not pick up designer changes; run `npm run sync-designer` in the app repository (or restart `npm run dev`), then reload the page. On 2026-11-30 the owner tested the way the popup now works, with console scripts, in Horizon, Atelier and Dwell: the theme's own "Add to cart" sends a file field added to its form with the selected variant, the variant can be selected from a script, and an empty required field stops "Add to cart" but not "Buy it now" (SHOPIFY-FORM-TEST.md, SHOPIFY-VARIANT-TEST.md). The popup itself is still to be tested in the store.
+25. **Collar label for a print shop.** A curved collar needs a cutting die in its shape. The PDF's print-shop page is the shape plus bleed, without a die line: tell the shop the shape, or use the printer layout, which draws the cut line.

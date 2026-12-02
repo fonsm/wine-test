@@ -4,7 +4,7 @@
 import { cssFontFamily } from '../fonts/fonts';
 import type { Design } from '../model/schema';
 import { collarTextStyle } from './defaults';
-import type { CollarBand } from './geometry';
+import { arcApex, type CollarBand, type CollarPattern } from './geometry';
 
 /** The text is at most this share of the band's height... */
 export const COLLAR_TEXT_HEIGHT_SHARE = 0.55;
@@ -75,5 +75,84 @@ export function drawCollarPicture(
     context.textBaseline = 'middle';
     context.fillText(text, canvas.width / 2, canvas.height / 2);
   }
+  return canvas;
+}
+
+/** Where the collar's print picture lies, in the pattern's own coordinates (patternOutline). */
+export interface PictureFrame {
+  /** The picture's top-left corner and size in mm. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The collar for print (page 2 of the label PDF): its background over the whole picture (which
+ * the PDF cuts to the shape plus bleed), and the text centred on the front. On a ring segment
+ * the text follows the arc, so it stands straight on the bottle's cone.
+ */
+export function drawCollarArtwork(
+  canvas: HTMLCanvasElement,
+  design: Design,
+  pattern: CollarPattern,
+  frame: PictureFrame,
+  pixelWidth: number,
+  pixelHeight: number,
+): HTMLCanvasElement {
+  canvas.width = pixelWidth;
+  canvas.height = pixelHeight;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('no 2d context');
+  const pxPerMm = pixelWidth / frame.width;
+  context.fillStyle = design.collar.background;
+  context.fillRect(0, 0, pixelWidth, pixelHeight);
+  const { text } = design.collar;
+  if (text.trim() === '') return canvas;
+  // From here on in the pattern's millimetres.
+  context.scale(pxPerMm, pxPerMm);
+  context.translate(-frame.x, -frame.y);
+  context.fillStyle = collarTextStyle(design, design.collar.background).color;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const measure = canvasMeasure(context, design);
+
+  if (pattern.kind === 'strip') {
+    const frontMm = (pattern.widthMm * COLLAR_FRONT_DEGREES) / 360;
+    const sizeMm = collarFontSizeMm(text, pattern.heightMm, frontMm, measure);
+    context.font = collarCanvasFont(design, sizeMm);
+    context.fillText(text, pattern.widthMm / 2, pattern.heightMm / 2);
+    return canvas;
+  }
+  const apex = arcApex(pattern);
+  const radius = (pattern.outerRadiusMm + pattern.innerRadiusMm) / 2;
+  const frontMm = (radius * pattern.angle * COLLAR_FRONT_DEGREES) / 360;
+  const sizeMm = collarFontSizeMm(
+    text,
+    pattern.outerRadiusMm - pattern.innerRadiusMm,
+    frontMm,
+    measure,
+  );
+  context.font = collarCanvasFont(design, sizeMm);
+  // Letter by letter along the middle of the band, centred on the front (straight down).
+  // Whole characters (an accent or emoji made of several code points stays one letter).
+  const letters = Array.from(
+    new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text),
+    (part) => part.segment,
+  );
+  const widths = letters.map((letter) => context.measureText(letter).width);
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  let along = -total / 2;
+  letters.forEach((letter, index) => {
+    const width = widths[index] ?? 0;
+    const phi = (along + width / 2) / radius;
+    along += width;
+    context.save();
+    context.translate(apex.x + radius * Math.sin(phi), apex.y + radius * Math.cos(phi));
+    // Upright towards the cone's tip, which is up on the bottle.
+    context.rotate(-phi);
+    context.fillText(letter, 0, 0);
+    context.restore();
+  });
   return canvas;
 }

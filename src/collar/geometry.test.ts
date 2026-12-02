@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { radiusAt } from '../templates/bottles';
 import { BOTTLES, bottleShape } from '../templates/catalog';
-import { COLLAR_OVERLAP_MM, collarBand, collarPattern } from './geometry';
+import { COLLAR_OVERLAP_MM, collarBand, collarPattern, patternOutline } from './geometry';
 
 describe('collarBand (where the collar label sits on the bottle)', () => {
   it('lies just below the capsule and covers its lower edge', () => {
@@ -67,5 +67,51 @@ describe('collarPattern (the flat shape that is printed and cut)', () => {
       // Fits on A4 landscape with crop marks.
       expect(widthMm).toBeLessThan(270);
     }
+  });
+});
+
+describe('patternOutline (the cut line, or with bleed the printed area)', () => {
+  const bounds = (points: { x: number; y: number }[]) => ({
+    width: Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x)),
+    height: Math.max(...points.map((p) => p.y)) - Math.min(...points.map((p) => p.y)),
+    minX: Math.min(...points.map((p) => p.x)),
+    minY: Math.min(...points.map((p) => p.y)),
+  });
+
+  it("is the strip's rectangle, its top-left at 0, 0; grown by the bleed on all sides", () => {
+    const band = collarBand(bottleShape('bordeaux-750'));
+    if (!band) throw new Error('no band');
+    const pattern = collarPattern(band);
+    const cut = bounds(patternOutline(pattern, 0));
+    expect(cut).toEqual({ width: pattern.widthMm, height: pattern.heightMm, minX: 0, minY: 0 });
+    const bleed = bounds(patternOutline(pattern, 3));
+    expect(bleed.width).toBeCloseTo(pattern.widthMm + 6, 6);
+    expect(bleed.height).toBeCloseTo(pattern.heightMm + 6, 6);
+    expect(bleed.minX).toBeCloseTo(-3, 6);
+  });
+
+  it("is the ring segment's outline, in its bounding box from 0, 0; grown by the bleed", () => {
+    const band = collarBand(bottleShape('champagne-750'));
+    if (!band) throw new Error('no band');
+    const pattern = collarPattern(band);
+    if (pattern.kind !== 'arc') throw new Error('not an arc');
+    const cut = bounds(patternOutline(pattern, 0));
+    expect(cut.width).toBeCloseTo(pattern.widthMm, 3);
+    expect(cut.height).toBeCloseTo(pattern.heightMm, 3);
+    expect(cut.minX).toBeCloseTo(0, 6);
+    expect(cut.minY).toBeCloseTo(0, 6);
+    // Every point lies on the shape's edge: on one of the two arcs or the two straight ends.
+    const apex = {
+      x: pattern.widthMm / 2,
+      y: -pattern.innerRadiusMm * Math.cos(pattern.angle / 2),
+    };
+    for (const point of patternOutline(pattern, 0)) {
+      const distance = Math.hypot(point.x - apex.x, point.y - apex.y);
+      expect(distance).toBeGreaterThanOrEqual(pattern.innerRadiusMm - 1e-6);
+      expect(distance).toBeLessThanOrEqual(pattern.outerRadiusMm + 1e-6);
+    }
+    const bleed = bounds(patternOutline(pattern, 3));
+    expect(bleed.width).toBeGreaterThan(cut.width + 5.9);
+    expect(bleed.height).toBeGreaterThan(cut.height + 5.9);
   });
 });

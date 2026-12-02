@@ -79,3 +79,50 @@ export function collarPattern(band: CollarBand): CollarPattern {
     heightMm: Math.max(...ys) - Math.min(...ys),
   };
 }
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Points on each arc of a ring segment's outline: smooth at print sizes. */
+const ARC_STEPS = 96;
+
+/** Where the cone's tip lies, in the coordinates of patternOutline (shape's box from 0, 0). */
+export function arcApex(pattern: Extract<CollarPattern, { kind: 'arc' }>): Point {
+  const half = pattern.angle / 2;
+  // The topmost point of the shape: the inner arc's ends (or its middle past a half circle).
+  const top = Math.min(pattern.innerRadiusMm * Math.cos(half), pattern.innerRadiusMm);
+  return { x: pattern.widthMm / 2, y: -top };
+}
+
+/**
+ * The pattern's outline, closed, in mm with y downwards: the cut line (grow 0) with its box at
+ * 0, 0, or grown by `growMm` on every side (the bleed). A ring segment hangs from the cone's tip:
+ * its long (outer) edge is the collar's bottom, its short (inner) edge the top.
+ */
+export function patternOutline(pattern: CollarPattern, growMm: number): Point[] {
+  if (pattern.kind === 'strip') {
+    const [left, top] = [0 - growMm, 0 - growMm];
+    const [right, bottom] = [pattern.widthMm + growMm, pattern.heightMm + growMm];
+    return [
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: right, y: bottom },
+      { x: left, y: bottom },
+    ];
+  }
+  const apex = arcApex(pattern);
+  const outer = pattern.outerRadiusMm + growMm;
+  const inner = Math.max(pattern.innerRadiusMm - growMm, 0);
+  // The straight ends move out by growMm too (measured along the inner edge, the tighter one).
+  const half = pattern.angle / 2 + growMm / Math.max(pattern.innerRadiusMm, 1);
+  const at = (radius: number, phi: number): Point => ({
+    x: apex.x + radius * Math.sin(phi),
+    y: apex.y + radius * Math.cos(phi),
+  });
+  const points: Point[] = [];
+  for (let i = 0; i <= ARC_STEPS; i++) points.push(at(outer, -half + (2 * half * i) / ARC_STEPS));
+  for (let i = ARC_STEPS; i >= 0; i--) points.push(at(inner, -half + (2 * half * i) / ARC_STEPS));
+  return points;
+}

@@ -10,7 +10,15 @@ import {
   TEXT_EXPORT_DPI,
   mmToPx,
 } from '../print/geometry';
+import {
+  collarBand,
+  collarPattern,
+  patternOutline,
+  type CollarPattern,
+  type Point,
+} from '../collar/geometry';
 import { imagePlacement } from '../render/elementNodes';
+import type { BottleShape } from '../templates/bottles';
 
 const MM_PER_INCH = 25.4;
 
@@ -207,5 +215,69 @@ export function planLabelExport(
     clip,
     items,
     cropMarks: options.layout === 'printer' ? cropMarks(trim, bleed + CROP_MARK_GAP_MM) : [],
+  };
+}
+
+export interface CollarPlan {
+  page: { widthMm: number; heightMm: number };
+  pattern: CollarPattern;
+  /** Where the pattern's own coordinates (patternOutline, box from 0, 0) start on the page. */
+  origin: { x: number; y: number };
+  /** The shape's outline on the page: where it is cut. */
+  cutLine: Point[];
+  /** The printed area (the shape plus the bleed): the picture is cut off outside it. */
+  printArea: Point[];
+  /** Only the printer layout draws the cut line (a curved shape has no crop marks). */
+  drawCutLine: boolean;
+  /** The collar's picture covers the printed area's box... */
+  picture: Rect;
+  /** ...at the export resolution. */
+  pixelWidth: number;
+  pixelHeight: number;
+}
+
+const shift = (points: Point[], dx: number, dy: number) =>
+  points.map((point) => ({ x: point.x + dx, y: point.y + dy }));
+
+/**
+ * Page 2 of the label PDF: the collar label, if it is switched on and the bottle has a collar
+ * position. The shop layout's page is the shape plus the bleed; the printer layout puts it on
+ * A4 with its cut line.
+ */
+export function planCollarExport(
+  design: Design,
+  bottle: BottleShape,
+  options: ExportOptions,
+): CollarPlan | null {
+  if (!design.collar.enabled) return null;
+  const band = collarBand(bottle);
+  if (!band) return null;
+  const pattern = collarPattern(band);
+  const bleed = options.bleed ? BLEED_MM : 0;
+  const grown = patternOutline(pattern, bleed);
+  const minX = Math.min(...grown.map((point) => point.x));
+  const minY = Math.min(...grown.map((point) => point.y));
+  const width = Math.max(...grown.map((point) => point.x)) - minX;
+  const height = Math.max(...grown.map((point) => point.y)) - minY;
+  const page =
+    options.layout === 'shop'
+      ? { widthMm: width, heightMm: height }
+      : pageFor(
+          { layout: 'printer', bleed: options.bleed },
+          { widthMm: width, heightMm: height },
+          0,
+        );
+  const origin = { x: (page.widthMm - width) / 2 - minX, y: (page.heightMm - height) / 2 - minY };
+  const picture = { x: origin.x + minX, y: origin.y + minY, width, height };
+  return {
+    page,
+    pattern,
+    origin,
+    cutLine: shift(patternOutline(pattern, 0), origin.x, origin.y),
+    printArea: shift(grown, origin.x, origin.y),
+    drawCutLine: options.layout === 'printer',
+    picture,
+    pixelWidth: mmToPx(width, EXPORT_DPI),
+    pixelHeight: mmToPx(height, EXPORT_DPI),
   };
 }
