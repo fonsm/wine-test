@@ -2,6 +2,7 @@
 // and colour, its text and colour editable; the rest of the editor stays as it was.
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
+import { sameBytes, screenshotBytes } from './helpers';
 
 const { t } = createI18n('en');
 
@@ -56,4 +57,26 @@ test('the text and colour can be changed, undone, and the collar switched off ag
   // Switched on again: what was typed is still there.
   await collarSwitch(page).check();
   await expect(collarText(page)).toHaveValue('Cuvée Anna');
+});
+
+test('shows the collar on the bottle in the preview, and hides it when switched off', async ({
+  page,
+}) => {
+  const preview = page.getByTestId('bottle-preview');
+  const canvas = preview.getByRole('img', { name: t('preview:canvasLabel') });
+  const revision = async () => Number((await preview.getAttribute('data-revision')) ?? '0');
+  await expect.poll(revision).toBeGreaterThan(0);
+  const before = await screenshotBytes(canvas);
+
+  const shown = await revision();
+  await collarSwitch(page).check();
+  await expect.poll(revision).toBeGreaterThan(shown);
+  const withCollar = await screenshotBytes(canvas);
+  expect(sameBytes(withCollar, before)).toBe(false);
+
+  const shownWithCollar = await revision();
+  await collarSwitch(page).uncheck();
+  await expect.poll(revision).toBeGreaterThan(shownWithCollar);
+  // A 3D picture is not always identical to the byte: it is enough that the collar is gone.
+  expect(sameBytes(await screenshotBytes(canvas), withCollar)).toBe(false);
 });

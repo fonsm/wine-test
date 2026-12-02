@@ -180,6 +180,33 @@ describe('createBottleScene', () => {
     expect(saturation('champagne-750')).toBeGreaterThan(saturation('schlegel-750') + 0.15);
   });
 
+  it("shows the shopper's collar picture on the band, its middle on the front", () => {
+    const view = createBottleScene(bottleShape('champagne-750'), {
+      loadTexture: () => new Texture(),
+    });
+    const picture = fakeCanvas(1024, 128);
+    view.setCollar(picture);
+    const collar = view.collar;
+    if (!collar) throw new Error('no collar');
+    expect(collar.visible).toBe(true);
+    const map = collar.material.map;
+    expect(map?.image).toBe(picture);
+    expect(map?.colorSpace).toBe(SRGBColorSpace);
+    // The picture's middle (u = 0.5) on the front of the bottle (u = 0 of the band).
+    expect(map?.offset.x).toBe(0.5);
+    expect(map?.wrapS).toBe(RepeatWrapping);
+    // Texture rows by height, bottom to top of the band.
+    const uv = collar.geometry.getAttribute('uv');
+    const vs = Array.from({ length: uv.count }, (_, i) => uv.getY(i));
+    expect(Math.min(...vs)).toBeCloseTo(0, 6);
+    expect(Math.max(...vs)).toBeCloseTo(1, 6);
+
+    const spy = disposeSpy(map as Texture);
+    view.setCollar(null);
+    expect(collar.visible).toBe(false);
+    expect(spy.disposed).toBe(true);
+  });
+
   it('has a matt paper collar band below the capsule, hidden until the shopper switches it on', () => {
     const champagne = bottleShape('champagne-750');
     const view = createBottleScene(champagne, { loadTexture: () => new Texture() });

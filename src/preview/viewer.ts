@@ -29,6 +29,8 @@ const MAX_ANISOTROPY = 8;
 
 export interface Viewer {
   setLabel(image: LabelImage, size: LabelSize): void;
+  /** The collar label's picture, or null to hide it. */
+  setCollar(image: LabelImage | null): void;
   pixelRatio(): number;
   /** Renders with fewer pixels (or more); 1 = one canvas pixel per CSS pixel. */
   setPixelRatio(ratio: number): void;
@@ -127,6 +129,10 @@ export function createViewer(
   return {
     setLabel(image, size) {
       view.setLabel(image, size);
+      requestRender();
+    },
+    setCollar(image) {
+      view.setCollar(image);
       requestRender();
     },
     pixelRatio: () => renderer.getPixelRatio(),

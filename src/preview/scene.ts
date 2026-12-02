@@ -101,6 +101,8 @@ export interface BottleScene {
   meshes: readonly BottleMesh[];
   /** Shows a newly drawn label. Cheap when only the content changed. */
   setLabel(image: LabelImage, size: LabelSize): void;
+  /** Shows the collar label's picture on its band (src/collar/render.ts), or hides it (null). */
+  setCollar(image: LabelImage | null): void;
   /**
    * Sets the reflected surroundings. Per material, not scene.environment: Three.js ignores a
    * material's envMapIntensity for scene.environment, and the paper must reflect less.
@@ -218,7 +220,15 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
       metalness: 0,
       envMapIntensity: LABEL_REFLECTION,
     });
-    collar = new Mesh(lathe(outline), paper);
+    const bandGeometry = lathe(outline);
+    // Texture rows by height, bottom (v = 0) to top (v = 1) of the band.
+    const position = bandGeometry.getAttribute('position');
+    const uv = bandGeometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      uv.setY(i, (position.getY(i) - band.bottomMm) / (band.topMm - band.bottomMm));
+    }
+    uv.needsUpdate = true;
+    collar = new Mesh(bandGeometry, paper);
     collar.visible = false;
   }
 
@@ -251,6 +261,32 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     collar,
     meshes,
     labelTexture: () => texture,
+    setCollar(image) {
+      if (!collar) return;
+      const material = collar.material;
+      if (!image) {
+        material.map?.dispose();
+        material.map = null;
+        material.needsUpdate = true;
+        collar.visible = false;
+        return;
+      }
+      const current = material.map;
+      if (current?.image === image && current instanceof CanvasTexture) {
+        current.needsUpdate = true;
+      } else {
+        current?.dispose();
+        const picture = new CanvasTexture(image);
+        picture.colorSpace = SRGBColorSpace;
+        picture.anisotropy = options.anisotropy ?? 1;
+        // The picture's middle (its text) on the front of the bottle, where the band starts.
+        picture.wrapS = RepeatWrapping;
+        picture.offset.x = 0.5;
+        material.map = picture;
+        material.needsUpdate = true;
+      }
+      collar.visible = true;
+    },
     setEnvironment(environment) {
       for (const mesh of meshes) {
         mesh.material.envMap = environment;
@@ -285,6 +321,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         mesh.material.normalMap?.dispose();
+        if (mesh !== label) mesh.material.map?.dispose();
         mesh.material.dispose();
       }
       texture?.dispose();

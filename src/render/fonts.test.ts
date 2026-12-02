@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleDesign } from '../model/testing/fixtures';
-import type { TextElement } from '../model/schema';
+import { DEFAULT_FONT_FAMILY, cssFontFamily } from '../fonts/fonts';
+import { createEmptyDesign, type TextElement } from '../model/schema';
 import { designFontSpecs, loadFonts, setFontPreparer } from './fonts';
 
 describe('designFontSpecs', () => {
@@ -17,6 +18,16 @@ describe('designFontSpecs', () => {
     expect(designFontSpecs(design)).toEqual([
       'italic bold 16px serif',
       'normal normal 16px "Inter", sans-serif',
+    ]);
+  });
+
+  it('adds the default font for a collar label on a label without text', () => {
+    const design = {
+      ...createEmptyDesign(),
+      collar: { enabled: true, text: 'Anna', background: '#ffffff' },
+    };
+    expect(designFontSpecs(design)).toEqual([
+      `normal normal 16px ${cssFontFamily(DEFAULT_FONT_FAMILY)}`,
     ]);
   });
 
