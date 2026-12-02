@@ -50,6 +50,17 @@ describe('bottles', () => {
   });
 });
 
+describe('collar positions (every bottle can carry a collar label)', () => {
+  for (const bottle of BOTTLES) {
+    it(`${bottle.id}: below the capsule, on the neck or shoulder, above the label area`, () => {
+      const height = bottle.collar?.heightMm ?? 0;
+      expect(height).toBeGreaterThanOrEqual(8);
+      expect(height).toBeLessThanOrEqual(25);
+      expect(bottle.capsuleBottomMm - height).toBeGreaterThan(bottle.labelZone.topMm + 15);
+    });
+  }
+});
+
 describe('bottle data files', () => {
   it('offers five 750 ml bottles, the default first', () => {
     expect(BOTTLES.map((bottle) => bottle.id)).toEqual([
@@ -111,8 +122,8 @@ describe('bottleParamsSchema', () => {
     expect(bottleParamsSchema.safeParse(valid).success).toBe(true);
   });
 
-  it('accepts an optional collar label below the capsule', () => {
-    const collar = { heightMm: 20, color: '#f2b632' };
+  it('accepts an optional collar position (its height) below the capsule', () => {
+    const collar = { heightMm: 20 };
     const result = bottleParamsSchema.safeParse({ ...valid, collar });
     expect(result.success).toBe(true);
     if (result.success) expect(bottleFromParams(result.data).collar).toEqual(collar);
@@ -129,8 +140,9 @@ describe('bottleParamsSchema', () => {
     ['a capsule below the shoulder', { ...valid, capsuleBottomMm: 150 }],
     ['a colour that is not #rrggbb', { ...valid, glassColor: 'green' }],
     ['an unknown capsule finish', { ...valid, capsuleFinish: 'glitter' }],
-    ['a collar without a colour', { ...valid, collar: { heightMm: 20 } }],
-    ['a collar of no height', { ...valid, collar: { heightMm: 0, color: '#f2b632' } }],
+    // The collar's colour is the shopper's (the design), not the bottle's.
+    ['a collar with a fixed colour', { ...valid, collar: { heightMm: 20, color: '#f2b632' } }],
+    ['a collar of no height', { ...valid, collar: { heightMm: 0 } }],
     ['a shoulder curve above 1', { ...valid, shoulderCurve: 2 }],
   ])('rejects %s', (_, params) => {
     expect(bottleParamsSchema.safeParse(params).success).toBe(false);
@@ -387,15 +399,9 @@ describe("Champagne 750 ml, as in the glass maker's technical drawing (Saverglas
     expect(Math.max(r, g, b)).toBeLessThan(80);
   });
 
-  it('has a yellow collar label about 22 mm high below the foil, as in the photo', () => {
+  it('has a collar position about 22 mm high below the foil, as in the photo', () => {
     expect(champagne.collar?.heightMm).toBeGreaterThan(18);
     expect(champagne.collar?.heightMm).toBeLessThan(26);
-    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) =>
-      parseInt(champagne.collar?.color.slice(at, at + 2) ?? '00', 16),
-    );
-    expect(r).toBeGreaterThan(200);
-    expect(g).toBeGreaterThan(140);
-    expect(b).toBeLessThan(110);
     // Above the label area, so it never covers the shopper's label.
     const collarBottom = champagne.capsuleBottomMm - (champagne.collar?.heightMm ?? 0);
     expect(collarBottom).toBeGreaterThan(champagne.labelZone.topMm + 20);

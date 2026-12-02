@@ -52,10 +52,10 @@ export const bottleParamsSchema = z
      */
     glassGlow: z.enum(['pale', 'deep']).optional(),
     /**
-     * Optional: a collar label (neck band), a plain paper band of this height and colour just
-     * below the capsule, as on Champagne. Shown in the preview only; not part of the label.
+     * Optional: where a collar label (neck band) can go: this high, just below the capsule. The
+     * shopper switches it on and chooses its text and colour (the design's `collar`).
      */
-    collar: z.strictObject({ heightMm: length, color }).optional(),
+    collar: z.strictObject({ heightMm: length }).optional(),
     /**
      * Optional: the measured outline (for example from the glass maker's technical drawing),
      * from the edge of the base (y 0) to the top, going upwards. It replaces the outline built
@@ -126,7 +126,7 @@ export interface BottleShape {
   capsuleBottomMm: number;
   capsuleFinish: 'satin' | 'foil';
   glassGlow: 'pale' | 'deep';
-  collar: { heightMm: number; color: string } | null;
+  collar: { heightMm: number } | null;
 }
 
 /** Points of a quadratic Bézier curve from a to b with control point c, without a. */

@@ -1,0 +1,81 @@
+// The collar label (neck band): where it sits on the bottle and the flat shape that is printed
+// and cut. On a cylindrical neck that is a straight strip; on a cone (a Champagne neck) a
+// straight strip would crease, so it is a ring segment: the cone's surface rolled out flat.
+// Lengths in millimetres. The band is treated as a cone between its two edges.
+import { radiusAt, type BottleShape } from '../templates/bottles';
+
+/** The collar covers the capsule's lower edge by this much. */
+export const COLLAR_OVER_CAPSULE_MM = 1.5;
+/** How far the paper stands off the glass (over the capsule's 0.4 mm). */
+export const COLLAR_GAP_MM = 0.7;
+/** The ends overlap at the back by this much, so no glass shows between them. */
+export const COLLAR_OVERLAP_MM = 5;
+/** Edges whose radii differ less than this make a straight strip (a cylinder). */
+const CYLINDER_TOLERANCE_MM = 0.3;
+
+export interface CollarBand {
+  bottomMm: number;
+  topMm: number;
+  /** Radius of the paper at its bottom and top edge. */
+  bottomRadiusMm: number;
+  topRadiusMm: number;
+}
+
+export function collarBand(bottle: BottleShape): CollarBand | null {
+  if (!bottle.collar) return null;
+  const topMm = bottle.capsuleBottomMm + COLLAR_OVER_CAPSULE_MM;
+  const bottomMm = bottle.capsuleBottomMm - bottle.collar.heightMm;
+  return {
+    bottomMm,
+    topMm,
+    bottomRadiusMm: radiusAt(bottle, bottomMm) + COLLAR_GAP_MM,
+    topRadiusMm: radiusAt(bottle, topMm) + COLLAR_GAP_MM,
+  };
+}
+
+export type CollarPattern =
+  | { kind: 'strip'; widthMm: number; heightMm: number }
+  | {
+      kind: 'arc';
+      /** Radius of the long (bottom) and short (top) edge around the cone's tip. */
+      outerRadiusMm: number;
+      innerRadiusMm: number;
+      /** The segment's angle in radians, centred on the vertical. */
+      angle: number;
+      /** Size of the shape's bounding box. */
+      widthMm: number;
+      heightMm: number;
+    };
+
+export function collarPattern(band: CollarBand): CollarPattern {
+  const height = band.topMm - band.bottomMm;
+  const wider = Math.max(band.bottomRadiusMm, band.topRadiusMm);
+  const narrower = Math.min(band.bottomRadiusMm, band.topRadiusMm);
+  if (wider - narrower < CYLINDER_TOLERANCE_MM) {
+    return { kind: 'strip', widthMm: 2 * Math.PI * wider + COLLAR_OVERLAP_MM, heightMm: height };
+  }
+  const slant = Math.hypot(wider - narrower, height);
+  const outerRadiusMm = (wider * slant) / (wider - narrower);
+  const innerRadiusMm = outerRadiusMm - slant;
+  const angle =
+    (2 * Math.PI * wider) / outerRadiusMm +
+    COLLAR_OVERLAP_MM / ((outerRadiusMm + innerRadiusMm) / 2);
+  // The bounding box: the ring segment hangs from the cone's tip, centred on the vertical.
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const phi = -angle / 2 + (angle * i) / 64;
+    for (const radius of [outerRadiusMm, innerRadiusMm]) {
+      points.push({ x: radius * Math.sin(phi), y: radius * Math.cos(phi) });
+    }
+  }
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return {
+    kind: 'arc',
+    outerRadiusMm,
+    innerRadiusMm,
+    angle,
+    widthMm: Math.max(...xs) - Math.min(...xs),
+    heightMm: Math.max(...ys) - Math.min(...ys),
+  };
+}

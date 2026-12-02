@@ -13,6 +13,9 @@
   "capsuleBottomMm": 272.9,
   "glassColor": "#3d4019",
   "capsuleColor": "#ecebe7",
+  "collar": {
+    "heightMm": 18
+  },
   "outline": [
     {
       "r": 32.84,
