@@ -275,3 +275,22 @@ describe('editorReducer: the collar label', () => {
     expect(run(on, { type: 'setCollar', patch: { background: 'red' } })).toBe(on);
   });
 });
+
+describe('editorReducer: moving a layer (drag-and-drop)', () => {
+  it('moves the element and keeps it selected, as one undo step', () => {
+    const start = run(createEditorState(createEmptyDesign()), addText, addImage, {
+      type: 'select',
+      id: 't1',
+    });
+    expect(ids(start)).toEqual(['t1', 'i1']);
+    const moved = run(start, { type: 'moveLayer', id: 't1', index: 1 });
+    expect(ids(moved)).toEqual(['i1', 't1']);
+    expect(moved.selectedId).toBe('t1');
+    expect(ids(run(moved, { type: 'undo' }))).toEqual(['t1', 'i1']);
+  });
+
+  it('adds no undo step when nothing moves', () => {
+    const start = run(createEditorState(createEmptyDesign()), addText, addImage);
+    expect(run(start, { type: 'moveLayer', id: 't1', index: 0 })).toBe(start);
+  });
+});

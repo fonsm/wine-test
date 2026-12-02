@@ -1,5 +1,5 @@
-/* Editor layout: one column on phones; canvas + side panel from 900px; canvas, preview and
-   panel side by side from 1200px. */
+/* Editor layout: one column on phones; from 900px the layers panel left of the canvas and a
+   side panel right of it; from 1200px the preview gets its own column too. */
 
 .editor {
   display: grid;
@@ -7,6 +7,7 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     'toolbar'
+    'layers'
     'stage'
     'upload'
     'panel'
@@ -15,12 +16,12 @@
 
 @media (min-width: 900px) {
   .editor {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: 170px minmax(0, 1fr) 340px;
     grid-template-areas:
-      'toolbar toolbar'
-      'stage preview'
-      'stage upload'
-      'stage panel';
+      'toolbar toolbar toolbar'
+      'layers stage preview'
+      'layers stage upload'
+      'layers stage panel';
     grid-template-rows: auto auto auto 1fr;
     align-items: start;
   }
@@ -32,11 +33,11 @@
 
 @media (min-width: 1200px) {
   .editor {
-    grid-template-columns: minmax(0, 1fr) 300px 320px;
+    grid-template-columns: 180px minmax(0, 1fr) 300px 320px;
     grid-template-areas:
-      'toolbar toolbar toolbar'
-      'stage preview upload'
-      'stage preview panel';
+      'toolbar toolbar toolbar toolbar'
+      'layers stage preview upload'
+      'layers stage preview panel';
     grid-template-rows: auto auto 1fr;
   }
 
@@ -194,20 +195,125 @@
   color: var(--color-muted);
 }
 
+.editor-layers-area {
+  grid-area: layers;
+  min-width: 0;
+}
+
+/* The layers panel: compact, small type; one line while collapsed. */
+.layers-panel {
+  gap: 6px;
+  padding: 8px;
+  font-size: 0.8125rem;
+}
+
+.layers-heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.layers-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.layers-chevron {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+
+.layers-toggle[aria-expanded='true'] .layers-chevron {
+  transform: rotate(90deg);
+}
+
+.layers-count {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-weight: normal;
+}
+
 .editor-layers {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.layer-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  border-radius: 6px;
+}
+
+.layer-row-dragged {
+  opacity: 0.5;
+}
+
+/* Where the dragged layer will go. */
+.layer-row-drop {
+  box-shadow: inset 0 2px 0 var(--color-accent);
+}
+
+.layer-grip {
+  padding: 0 4px;
+  color: var(--color-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  line-height: 1;
+}
+
 .editor-layers button {
-  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: left;
+}
+
+/* The selected layer: a subtle tint of the accent colour. */
+.editor-layers button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.editor-layers button {
+  border-radius: 6px;
+}
+
+.layer-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.layer-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  background: center / cover no-repeat;
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
 .design-file {

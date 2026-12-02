@@ -21,6 +21,7 @@ import {
   updateElement,
   type ElementPatch,
   type LayerDirection,
+  moveElementTo,
 } from './operations';
 
 export interface EditorState {
@@ -42,6 +43,8 @@ export type EditorAction =
   | { type: 'update'; id: string; patch: ElementPatch; merge?: boolean }
   | { type: 'delete'; id: string }
   | { type: 'reorder'; id: string; direction: LayerDirection }
+  /** Drag-and-drop in the layers panel: to a place in the order (0 = back). */
+  | { type: 'moveLayer'; id: string; index: number }
   /** `merge`: typing a size into the fields becomes one undo step. */
   | { type: 'resizeLabel'; size: LabelSize; merge?: boolean }
   | { type: 'select'; id: string | null }
@@ -103,6 +106,10 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
         state,
         commit(state.history, reorderElement(design, action.id, action.direction)),
       );
+    case 'moveLayer': {
+      const next = moveElementTo(design, action.id, action.index);
+      return next === design ? state : withHistory(state, commit(state.history, next));
+    }
     case 'resizeLabel':
       return withHistory(
         state,

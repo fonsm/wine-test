@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { formatDesignFileError } from '../src/model/format';
-import { DESIGN_INPUT, chooseFile } from './helpers';
+import { DESIGN_INPUT, chooseFile, openLayers } from './helpers';
 
 const en = createI18n('en').t;
 const de = createI18n('de').t;
@@ -30,6 +30,7 @@ test('switches between English and German without losing the design', async ({ p
   await expect(page.getByText(de('upload:label'))).toBeVisible();
 
   // The design and its undo history are kept.
+  await openLayers(page);
   await expect(
     page.getByRole('list', { name: de('editor:layers') }).getByRole('button'),
   ).toHaveText(['Grauburgunder']);

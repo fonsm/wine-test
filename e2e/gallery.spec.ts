@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { BOTTLE_IDS, TEMPLATES, template } from './catalogData';
-import { sameBytes, screenshotBytes } from './helpers';
+import { sameBytes, screenshotBytes, openLayers } from './helpers';
 
 const { t } = createI18n('en');
 
@@ -24,6 +24,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(preview(page)).toHaveAttribute('data-mode', /3d|flat/, { timeout: 20_000 });
+  await openLayers(page);
 });
 
 test('offers all templates and bottles, with the current ones marked', async ({ page }) => {

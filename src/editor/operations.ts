@@ -177,6 +177,17 @@ export function reorderElement(design: Design, id: string, direction: LayerDirec
   return { ...design, elements };
 }
 
+/** Moves an element to a place in the layer order (0 = back), for drag-and-drop. */
+export function moveElementTo(design: Design, id: string, index: number): Design {
+  const from = design.elements.findIndex((element) => element.id === id);
+  if (from < 0 || index < 0 || index >= design.elements.length || index === from) return design;
+  const elements = design.elements.slice();
+  const [element] = elements.splice(from, 1);
+  if (!element) return design;
+  elements.splice(index, 0, element);
+  return { ...design, elements };
+}
+
 /**
  * Changes the label size. Elements keep their size and their position relative to the label
  * centre (decided by the project owner); elements may stick out of a smaller label.

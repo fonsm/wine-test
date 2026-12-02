@@ -141,3 +141,13 @@ export async function download(
   });
   return { name, bytes: new Uint8Array(bytes) };
 }
+
+/**
+ * Opens the layers panel (collapsed by default, left of the label) if it is closed. Works on
+ * the page and inside the shop's popup.
+ */
+export async function openLayers(page: Page): Promise<void> {
+  const toggle = page.locator('.layers-toggle');
+  await toggle.waitFor();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}

@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { BLEED_MM, LABEL_HEIGHT_MM, LABEL_WIDTH_MM } from '../src/print/geometry';
-import { IMAGE_INPUT, chooseFile } from './helpers';
+import { IMAGE_INPUT, chooseFile, openLayers } from './helpers';
 
 const { t } = createI18n('en');
 
@@ -83,6 +83,7 @@ for (const { name, use, touch } of viewports) {
 
     test('build a label: add text, add an image, move it, undo', async ({ page }, testInfo) => {
       await page.goto('/');
+      await openLayers(page);
       await expect(page.getByTestId('label-canvas').locator('canvas').first()).toBeVisible();
 
       // Add and edit text.
@@ -142,6 +143,7 @@ for (const { name, use, touch } of viewports) {
 
 test('works with the keyboard only', async ({ page }) => {
   await page.goto('/');
+  await openLayers(page);
   await page.getByRole('button', { name: t('editor:addText') }).focus();
   await page.keyboard.press('Enter');
   await expect(layers(page).getByRole('button')).toHaveCount(1);
@@ -174,6 +176,7 @@ test('works with the keyboard only', async ({ page }) => {
 
 test('layer order buttons move the selected element', async ({ page }) => {
   await page.goto('/');
+  await openLayers(page);
   await page.getByRole('button', { name: t('editor:addText') }).click();
   await field(page, 'text').fill('First');
   await page.getByRole('button', { name: t('editor:addText') }).click();
@@ -191,6 +194,7 @@ const DEFAULT_PRESET = `${String(LABEL_WIDTH_MM)}x${String(LABEL_HEIGHT_MM)}`;
 
 test('label size: switch to a custom size and back, elements stay centred', async ({ page }) => {
   await page.goto('/');
+  await openLayers(page);
   const canvas = page.getByTestId('label-canvas').locator('canvas').first();
   const aspect = async () => {
     const box = await canvas.boundingBox();

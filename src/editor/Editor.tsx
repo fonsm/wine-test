@@ -157,6 +157,22 @@ export function Editor({
         </button>
       </div>
 
+      <div className="editor-layers-area">
+        <LayersPanel
+          design={design}
+          selectedId={state.selectedId}
+          onSelect={(id) => {
+            dispatch({ type: 'select', id });
+          }}
+          onMove={(id, index) => {
+            dispatch({ type: 'moveLayer', id, index });
+          }}
+          onReorder={(id, direction) => {
+            dispatch({ type: 'reorder', id, direction });
+          }}
+        />
+      </div>
+
       <div className="editor-stage">
         <LabelCanvas
           design={design}
@@ -223,13 +239,6 @@ export function Editor({
           onChange={update}
           onReorder={(direction) => {
             if (selected) dispatch({ type: 'reorder', id: selected.id, direction });
-          }}
-        />
-        <LayersPanel
-          elements={design.elements}
-          selectedId={state.selectedId}
-          onSelect={(id) => {
-            dispatch({ type: 'select', id });
           }}
         />
         {labelSave && <SaveLabelPanel design={design} save={labelSave} />}

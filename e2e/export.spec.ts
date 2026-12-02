@@ -9,6 +9,7 @@ import {
   chooseFile,
   download,
   recordNetworkRequests,
+  openLayers,
 } from './helpers';
 
 const { t } = createI18n('en');
@@ -16,6 +17,7 @@ const { t } = createI18n('en');
 test.beforeEach(async ({ page }) => {
   await captureDownloads(page);
   await page.goto('/');
+  await openLayers(page);
 });
 
 test('shows the printing instructions next to the download', async ({ page }) => {
