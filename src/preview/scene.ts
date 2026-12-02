@@ -12,13 +12,16 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  RepeatWrapping,
   SRGBColorSpace,
+  TextureLoader,
   type Texture,
   Scene,
   Vector2,
 } from 'three';
 import type { LabelSize } from '../print/geometry';
 import { radiusAt, type BottleShape } from '../templates/bottles';
+import foilNormalUrl from '../assets/textures/foil-normal.jpg?url';
 import { labelWrap } from './wrap';
 
 /** The rendered label: a canvas the label renderer draws into. */
@@ -37,13 +40,28 @@ const GLASS_GLOW = 1.6;
 /** The glow is paler than the glass: light through thin glass and a white wine. */
 const GLOW_PALE = new Color('#a8a68c');
 const GLOW_PALENESS = 0.3;
+const DEEP_GLOW_SATURATION = 0.12;
+const DEEP_GLOW_LIGHTNESS = 0;
+/** Dark glass lets less light through than pale glass. */
+const DEEP_GLOW_STRENGTH = 0.6;
 /** How fast the glow fades towards the edges (higher: a narrower bright middle). */
 const GLASS_GLOW_FALLOFF = 3;
 
-function glassMaterial(color: string): MeshPhysicalMaterial {
+/**
+ * The glow's colour. Pale: light through thin glass and a white wine (a Riesling bottle). Deep:
+ * dark coloured glass, as on Champagne, glows clearly in its own colour.
+ */
+function glowColor(color: string, glow: BottleShape['glassGlow']): Color {
+  if (glow === 'pale') return new Color(color).lerp(GLOW_PALE, GLOW_PALENESS);
+  return new Color(color)
+    .offsetHSL(0, DEEP_GLOW_SATURATION, DEEP_GLOW_LIGHTNESS)
+    .multiplyScalar(DEEP_GLOW_STRENGTH);
+}
+
+function glassMaterial(color: string, glow: BottleShape['glassGlow']): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({
     color,
-    emissive: new Color(color).lerp(GLOW_PALE, GLOW_PALENESS),
+    emissive: glowColor(color, glow),
     emissiveIntensity: GLASS_GLOW,
     roughness: 0.05,
     metalness: 0,
@@ -61,6 +79,16 @@ function glassMaterial(color: string): MeshPhysicalMaterial {
   return material;
 }
 
+/** Satin: a painted screw cap or matte capsule. Foil: shiny metal, as on sparkling wine. */
+const CAPSULE_FINISH = {
+  satin: { roughness: 0.5, metalness: 0.15 },
+  foil: { roughness: 0.3, metalness: 0.85 },
+} as const;
+
+/** The collar label covers the capsule's lower edge by this much, and stands this far off the glass. */
+const COLLAR_OVER_CAPSULE_MM = 1.5;
+const COLLAR_GAP_MM = CAPSULE_THICKNESS_MM + 0.3;
+
 /** How much of the room reflection the paper label shows (glass and capsule show all). */
 const LABEL_REFLECTION = 0.5;
 
@@ -70,6 +98,8 @@ export interface BottleScene {
   scene: Scene;
   glass: BottleMesh;
   label: BottleMesh;
+  /** The collar label (neck band), if the bottle has one. */
+  collar: BottleMesh | null;
   /** All meshes (glass, capsule, label). Each owns its geometry and material. */
   meshes: readonly BottleMesh[];
   /** Shows a newly drawn label. Cheap when only the content changed. */
@@ -93,12 +123,48 @@ function lathe(points: readonly { r: number; y: number }[]): LatheGeometry {
 export interface SceneOptions {
   /** Sharper label at a slant (texture anisotropy); the renderer knows the maximum. */
   anisotropy?: number;
+  /** Loads one of the app's own texture files (tests pass their own). */
+  loadTexture?: (url: string) => Texture;
+}
+
+/**
+ * The foil over a sparkling wine's cork is crumpled: the top FOIL_CRUMPLED_TOP_MM (the cork
+ * and the rim) gets the normal map of real crumpled foil (ambientCG Foil002, CC0; see
+ * LICENSES.md); the sleeve below stays smooth, as in a photo.
+ */
+const FOIL_CRUMPLED_TOP_MM = 34;
+/** Size of one texture tile on the foil, in millimetres (the folds' scale in the photo). */
+const FOIL_TILE_MM = 48;
+/** How strongly the crumples tilt the surface. */
+const FOIL_BUMP = 1.4;
+
+function defaultLoadTexture(url: string): Texture {
+  return new TextureLoader().load(url);
+}
+
+/** Splits an outline at height y: the part below and the part above, both ending at y. */
+function splitAt(points: readonly { r: number; y: number }[], y: number) {
+  const radius = radiusAt({ profile: points }, y);
+  return {
+    below: [...points.filter((point) => point.y < y), { r: radius, y }],
+    above: [{ r: radius, y }, ...points.filter((point) => point.y > y)],
+  };
+}
+
+/** Texture coordinates by height in millimetres, so the tiles are evenly sized. */
+function textureByHeight(geometry: LatheGeometry, circumferenceMm: number): void {
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (uv.getX(i) * circumferenceMm) / FOIL_TILE_MM, position.getY(i) / FOIL_TILE_MM);
+  }
+  uv.needsUpdate = true;
 }
 
 export function createBottleScene(bottle: BottleShape, options: SceneOptions = {}): BottleScene {
   const scene = new Scene();
 
-  const glass = new Mesh(lathe(bottle.profile), glassMaterial(bottle.glassColor));
+  const glass = new Mesh(lathe(bottle.profile), glassMaterial(bottle.glassColor, bottle.glassGlow));
 
   const capsuleProfile = [
     { r: radiusAt(bottle, bottle.capsuleBottomMm), y: bottle.capsuleBottomMm },
@@ -106,10 +172,28 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   ].map((point) => ({ r: point.r === 0 ? 0 : point.r + CAPSULE_THICKNESS_MM, y: point.y }));
   const lastCapsulePoint = capsuleProfile.at(-1);
   if (lastCapsulePoint) lastCapsulePoint.y += CAPSULE_THICKNESS_MM;
-  const capsule = new Mesh(
-    lathe(capsuleProfile),
-    new MeshStandardMaterial({ color: bottle.capsuleColor, roughness: 0.5, metalness: 0.15 }),
-  );
+  const capsuleMaterial = () =>
+    new MeshStandardMaterial({
+      color: bottle.capsuleColor,
+      ...CAPSULE_FINISH[bottle.capsuleFinish],
+    });
+  const capsules: BottleMesh[] = [];
+  if (bottle.capsuleFinish === 'foil') {
+    const { below, above } = splitAt(capsuleProfile, bottle.heightMm - FOIL_CRUMPLED_TOP_MM);
+    capsules.push(new Mesh(lathe(below), capsuleMaterial()));
+    const crumpled = lathe(above);
+    const widest = Math.max(...above.map((point) => point.r));
+    textureByHeight(crumpled, 2 * Math.PI * widest);
+    const foil = (options.loadTexture ?? defaultLoadTexture)(foilNormalUrl);
+    foil.wrapS = RepeatWrapping;
+    foil.wrapT = RepeatWrapping;
+    const material = capsuleMaterial();
+    material.normalMap = foil;
+    material.normalScale.set(FOIL_BUMP, FOIL_BUMP);
+    capsules.push(new Mesh(crumpled, material));
+  } else {
+    capsules.push(new Mesh(lathe(capsuleProfile), capsuleMaterial()));
+  }
 
   // Less room reflection than the glass, so the paper shows light and shade across the curve.
   const labelMaterial = new MeshStandardMaterial({
@@ -124,7 +208,26 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
   const sun = new DirectionalLight('#ffffff', 1.7);
   // From the front left, so the label darkens towards the right side like on a real bottle.
   sun.position.set(-600, 450, 350);
-  scene.add(glass, capsule, label, sky, sun);
+  // The collar label: matt paper over the capsule's lower edge, following the bottle's cone.
+  let collar: BottleMesh | null = null;
+  if (bottle.collar) {
+    const top = bottle.capsuleBottomMm + COLLAR_OVER_CAPSULE_MM;
+    const bottom = bottle.capsuleBottomMm - bottle.collar.heightMm;
+    const band = splitAt(splitAt(bottle.profile, top).below, bottom).above.map((point) => ({
+      r: point.r + COLLAR_GAP_MM,
+      y: point.y,
+    }));
+    const paper = new MeshStandardMaterial({
+      color: bottle.collar.color,
+      roughness: 0.6,
+      metalness: 0,
+      envMapIntensity: LABEL_REFLECTION,
+    });
+    collar = new Mesh(lathe(band), paper);
+  }
+
+  scene.add(glass, ...capsules, label, sky, sun);
+  if (collar) scene.add(collar);
 
   let texture: CanvasTexture | null = null;
   let shownSize: LabelSize | null = null;
@@ -144,11 +247,12 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     labelMaterial.needsUpdate = true;
   }
 
-  const meshes = [glass, capsule, label];
+  const meshes = [glass, ...capsules, label, ...(collar ? [collar] : [])];
   return {
     scene,
     glass,
     label,
+    collar,
     meshes,
     labelTexture: () => texture,
     setEnvironment(environment) {
@@ -184,6 +288,7 @@ export function createBottleScene(bottle: BottleShape, options: SceneOptions = {
     dispose() {
       for (const mesh of meshes) {
         mesh.geometry.dispose();
+        mesh.material.normalMap?.dispose();
         mesh.material.dispose();
       }
       texture?.dispose();

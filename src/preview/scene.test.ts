@@ -1,4 +1,11 @@
-import { CylinderGeometry, LatheGeometry, SRGBColorSpace, ShaderLib, Texture } from 'three';
+import {
+  CylinderGeometry,
+  LatheGeometry,
+  RepeatWrapping,
+  SRGBColorSpace,
+  ShaderLib,
+  Texture,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { bottleShape } from '../templates/catalog';
 import { createBottleScene, type LabelImage } from './scene';
@@ -88,6 +95,104 @@ describe('createBottleScene', () => {
     // The glow follows the viewing angle: full where the glass faces the viewer.
     const glow = shader.fragmentShader.indexOf('throughGlass');
     expect(glow).toBeGreaterThan(shader.fragmentShader.indexOf('#include <emissivemap_fragment>'));
+  });
+
+  it('a metal foil capsule is shiny metal', () => {
+    const foil = createBottleScene(bottleShape('sparkling-750'), {
+      loadTexture: () => new Texture(),
+    }).meshes[1]?.material;
+    expect(foil?.metalness).toBeGreaterThan(0.7);
+    expect(foil?.roughness).toBeLessThan(0.4);
+  });
+
+  describe('a metal foil (sparkling wine): smooth sleeve, crumpled over the cork', () => {
+    const sparkling = bottleShape('sparkling-750');
+    const textures: { url: string; texture: Texture }[] = [];
+    const loadTexture = (url: string) => {
+      const texture = new Texture();
+      textures.push({ url, texture });
+      return texture;
+    };
+    const view = createBottleScene(sparkling, { loadTexture });
+    const foilParts = view.meshes.filter((mesh) => mesh.material.metalness > 0.5);
+    const heights = (mesh: (typeof foilParts)[number]) => {
+      mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      return [box?.min.y ?? NaN, box?.max.y ?? NaN];
+    };
+
+    it('has two foil parts: the smooth sleeve below the crumpled top', () => {
+      expect(foilParts).toHaveLength(2);
+      const [sleeve, top] = foilParts;
+      if (!sleeve || !top) throw new Error('foil parts missing');
+      expect(sleeve.material.normalMap).toBeNull();
+      expect(top.material.normalMap).toBe(textures[0]?.texture);
+      const [sleeveBottom = 0, sleeveTop = 0] = heights(sleeve);
+      const [topBottom = 0, topTop = 0] = heights(top);
+      expect(sleeveBottom).toBeCloseTo(sparkling.capsuleBottomMm, 0);
+      expect(topBottom).toBeCloseTo(sleeveTop, 3);
+      expect(topTop).toBeGreaterThanOrEqual(sparkling.heightMm);
+      // The crumpled part covers the cork and the rim: the top 30 to 40 mm.
+      expect(topTop - topBottom).toBeGreaterThan(30);
+      expect(topTop - topBottom).toBeLessThan(40);
+    });
+
+    it("uses the photo-based foil texture, one of the app's own files, repeated all around", () => {
+      expect(textures).toHaveLength(1);
+      expect(textures[0]?.url).toMatch(/foil-normal.*\.jpg$/);
+      expect(textures[0]?.texture.wrapS).toBe(RepeatWrapping);
+      expect(textures[0]?.texture.wrapT).toBe(RepeatWrapping);
+    });
+
+    it('frees the texture', () => {
+      const texture = textures[0]?.texture;
+      if (!texture) throw new Error('no texture');
+      const spy = disposeSpy(texture);
+      view.dispose();
+      expect(spy.disposed).toBe(true);
+    });
+  });
+
+  it('a satin capsule (a screw cap) is one smooth part and loads no texture', () => {
+    let loaded = 0;
+    const view = createBottleScene(bottleShape('schlegel-750'), {
+      loadTexture: () => {
+        loaded += 1;
+        return new Texture();
+      },
+    });
+    expect(loaded).toBe(0);
+    expect(view.meshes.every((mesh) => mesh.material.normalMap === null)).toBe(true);
+  });
+
+  it('deep glass glows in its own colour, not paled towards grey', () => {
+    const saturation = (bottleId: string) => {
+      const glow = createBottleScene(bottleShape(bottleId), {
+        loadTexture: () => new Texture(),
+      }).glass.material.emissive;
+      const hsl = { h: 0, s: 0, l: 0 };
+      glow.getHSL(hsl);
+      return hsl.s;
+    };
+    expect(bottleShape('champagne-750').glassGlow).toBe('deep');
+    expect(bottleShape('schlegel-750').glassGlow).toBe('pale');
+    expect(saturation('champagne-750')).toBeGreaterThan(0.5);
+    expect(saturation('champagne-750')).toBeGreaterThan(saturation('schlegel-750') + 0.15);
+  });
+
+  it('a collar label is a matt paper band around the bottle, just below and over the capsule', () => {
+    const champagne = bottleShape('champagne-750');
+    const view = createBottleScene(champagne, { loadTexture: () => new Texture() });
+    const collar = view.collar;
+    if (!collar || !champagne.collar) throw new Error('no collar');
+    expect(collar.material.color.getHexString()).toBe(champagne.collar.color.slice(1));
+    expect(collar.material.metalness).toBe(0);
+    collar.geometry.computeBoundingBox();
+    const box = collar.geometry.boundingBox;
+    expect(box?.max.y).toBeGreaterThan(champagne.capsuleBottomMm);
+    expect(box?.min.y).toBeCloseTo(champagne.capsuleBottomMm - champagne.collar.heightMm, 1);
+    expect(view.meshes).toContain(collar);
+    expect(createBottleScene(bottleShape('schlegel-750')).collar).toBeNull();
   });
 
   it('the capsule shows its own colour in the dark studio, not mostly reflections', () => {
