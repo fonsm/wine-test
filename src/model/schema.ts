@@ -1,4 +1,5 @@
-// The label design data model and its saved-file format (schema version 1).
+// The label design data model and its saved-file format (schema version 2; version 2 added the
+// collar label, see migrate.ts).
 //
 // Units and geometry (decided with the project owner, see README.md):
 // - All lengths are millimetres. Pixels are derived only for display and export.
@@ -18,7 +19,10 @@ import {
 import { detectImageType } from '../upload/sniff';
 
 export const DESIGN_FILE_FORMAT = 'dl-school-wine-label';
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
+
+/** The collar label when the shopper has not switched it on. */
+export const COLLAR_OFF = { enabled: false, text: '', background: '#ffffff' } as const;
 
 export const DEFAULT_TEMPLATE_ID = 'blank';
 export const DEFAULT_BOTTLE_ID = 'bordeaux-750';
@@ -28,6 +32,8 @@ const MAX_LENGTH_MM = 1000;
 const MAX_ELEMENTS = 500;
 const MAX_ASSETS = 100;
 const MAX_TEXT_LENGTH = 5000;
+/** The collar label's text: one short line. */
+export const MAX_COLLAR_TEXT_LENGTH = 120;
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
 // Letters, digits, "-" and "_" only, never starting with "_": excludes "__proto__" and similar keys.
@@ -121,6 +127,16 @@ export const designSchema = z
       ),
     /** Ordered back to front: later elements are drawn on top. */
     elements: z.array(elementSchema).max(MAX_ELEMENTS),
+    /**
+     * The collar label (neck band), on bottles that have a collar position: switched on by the
+     * shopper, with one short text on a background colour. Its font and text colour follow the
+     * label (src/collar/defaults.ts).
+     */
+    collar: z.strictObject({
+      enabled: z.boolean(),
+      text: z.string().max(MAX_COLLAR_TEXT_LENGTH),
+      background: z.string().regex(/^#[0-9a-f]{6}$/i),
+    }),
   })
   .superRefine((design, ctx) => {
     const seen = new Set<string>();
@@ -158,5 +174,6 @@ export function createEmptyDesign(): Design {
     bottleId: DEFAULT_BOTTLE_ID,
     assets: {},
     elements: [],
+    collar: { ...COLLAR_OFF },
   };
 }

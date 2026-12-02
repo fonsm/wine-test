@@ -34,7 +34,33 @@ describe('createEmptyDesign', () => {
       labelSize: { widthMm: LABEL_WIDTH_MM, heightMm: LABEL_HEIGHT_MM },
       elements: [],
       assets: {},
+      collar: { enabled: false, text: '', background: '#ffffff' },
     });
+  });
+});
+
+describe('designSchema: the collar label', () => {
+  const withCollar = (collar: unknown) => ({ ...createEmptyDesign(), collar });
+
+  it('accepts a collar switched on, with a text and a background colour', () => {
+    const design = withCollar({ enabled: true, text: 'Weingut Sonnenhang', background: '#1d1a2b' });
+    expect(designSchema.safeParse(design).success).toBe(true);
+  });
+
+  it.each([
+    ['a missing collar', { ...createEmptyDesign(), collar: undefined }],
+    [
+      'a text over 120 characters',
+      withCollar({ enabled: true, text: 'x'.repeat(121), background: '#ffffff' }),
+    ],
+    [
+      'a background that is not #rrggbb',
+      withCollar({ enabled: true, text: '', background: 'red' }),
+    ],
+    ['a see-through background', withCollar({ enabled: true, text: '', background: '#ffffff80' })],
+    ['an unknown field', withCollar({ enabled: true, text: '', background: '#ffffff', font: 'x' })],
+  ])('rejects %s', (_, design) => {
+    expect(designSchema.safeParse(design).success).toBe(false);
   });
 });
 

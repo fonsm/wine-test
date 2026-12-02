@@ -1,12 +1,15 @@
-import { CURRENT_SCHEMA_VERSION } from './schema';
+import { COLLAR_OFF, CURRENT_SCHEMA_VERSION } from './schema';
 
 export type RawDesign = Record<string, unknown>;
 
 /** A migration step from version N (the key) to N + 1. Works on unvalidated data. */
 export type Migrations = Readonly<Partial<Record<number, (raw: RawDesign) => RawDesign>>>;
 
-/** All migration steps. Empty: version 1 is the first version. Add a step for every new version. */
-export const MIGRATIONS: Migrations = {};
+/** All migration steps. Add a step for every new version. */
+export const MIGRATIONS: Migrations = {
+  // Version 2 added the collar label: older designs have it switched off.
+  1: (raw) => ({ ...raw, collar: { ...COLLAR_OFF } }),
+};
 
 /** Upgrades raw design data from `fromVersion` to `toVersion`, one step at a time. */
 export function migrateDesign(

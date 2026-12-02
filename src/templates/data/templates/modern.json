@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120
@@ -149,7 +149,7 @@
       "height": 12,
       "rotation": 0,
       "opacity": 1,
-      "text": "trocken\n12 % vol · 0,75 l",
+      "text": "trocken\n12 % vol \u00b7 0,75 l",
       "style": {
         "fontFamily": "Inter",
         "fontSizePt": 8,
@@ -160,5 +160,10 @@
         "lineHeight": 1.4
       }
     }
-  ]
+  ],
+  "collar": {
+    "enabled": false,
+    "text": "",
+    "background": "#ffffff"
+  }
 }

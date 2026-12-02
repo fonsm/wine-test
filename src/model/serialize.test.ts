@@ -13,6 +13,19 @@ const asFile = (text: string, name = 'design.json') =>
   new File([text], name, { type: 'application/json' });
 
 describe('round trip', () => {
+  it('opens a version 1 file (before the collar label) with the collar switched off', () => {
+    const rest: Partial<ReturnType<typeof sampleDesign>> = sampleDesign();
+    delete rest.collar;
+    const json = JSON.stringify({ ...rest, schemaVersion: 1 });
+    const loaded = parseDesignJson(json);
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expect(loaded.design.schemaVersion).toBe(2);
+      expect(loaded.design.collar).toEqual({ enabled: false, text: '', background: '#ffffff' });
+      expect(loaded.design.elements).toEqual(rest.elements);
+    }
+  });
+
   it('save then load gives an identical design', () => {
     const design = sampleDesign();
     expect(parseDesignJson(serializeDesign(design))).toEqual({ ok: true, design });

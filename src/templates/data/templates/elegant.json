@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120
@@ -72,7 +72,7 @@
       "height": 7,
       "rotation": 0,
       "opacity": 1,
-      "text": "Spätlese",
+      "text": "Sp\u00e4tlese",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 12,
@@ -129,7 +129,7 @@
       "height": 5,
       "rotation": 0,
       "opacity": 1,
-      "text": "Weingut Sonnenhang · Baden",
+      "text": "Weingut Sonnenhang \u00b7 Baden",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 8,
@@ -140,5 +140,10 @@
         "lineHeight": 1.2
       }
     }
-  ]
+  ],
+  "collar": {
+    "enabled": false,
+    "text": "",
+    "background": "#ffffff"
+  }
 }
