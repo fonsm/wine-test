@@ -282,8 +282,8 @@ describe('planCollarExport (page 2: the collar label)', () => {
       const cut = box(plan.cutLine);
       expect(cut.maxX - cut.minX).toBeCloseTo(pattern.widthMm, 3);
       expect(cut.minX).toBeGreaterThanOrEqual(grow - 1e-6);
-      // Only the printer layout draws the cut line on the paper.
-      expect(plan.drawCutLine).toBe(false);
+      // For a print shop the cut line is the die line, in its own spot colour.
+      expect(plan.cutLineStyle).toBe('die');
     });
   }
 
@@ -301,7 +301,7 @@ describe('planCollarExport (page 2: the collar label)', () => {
     const area = box(plan.printArea);
     expect((area.minX + area.maxX) / 2).toBeCloseTo(plan.page.widthMm / 2, 6);
     expect((area.minY + area.maxY) / 2).toBeCloseTo(plan.page.heightMm / 2, 6);
-    expect(plan.drawCutLine).toBe(true);
+    expect(plan.cutLineStyle).toBe('print');
   });
 
   it('places the picture over the whole printed area, at the export resolution', () => {

@@ -9,6 +9,11 @@ import {
   endPath,
   lineTo,
   moveTo,
+  PDFName,
+  PDFNumber,
+  PDFOperator,
+  PDFOperatorNames,
+  setGraphicsState,
   setLineWidth,
   setStrokingColor,
   stroke,
@@ -163,6 +168,36 @@ function outlinePath(points: readonly { x: number; y: number }[], pageHeightPt: 
 }
 
 /**
+ * The die line's spot colour: the name most cutting plotters and print workflows look for.
+ * Shown as 100 % magenta on screen.
+ */
+export const DIE_LINE_COLOR = 'CutContour';
+
+/** Adds the die line's spot colour and an overprinting graphics state to the page. */
+function addDieLineResources(pdf: PDFDocument, page: PDFPage) {
+  const { context } = pdf;
+  const tint = context.register(
+    context.obj({ FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: [0, 1, 0, 0], N: 1 }),
+  );
+  const separation = context.register(
+    context.obj([
+      PDFName.of('Separation'),
+      PDFName.of(DIE_LINE_COLOR),
+      PDFName.of('DeviceCMYK'),
+      tint,
+    ]),
+  );
+  const resources = page.node.normalizedEntries().Resources;
+  const colorSpaces = context.obj({ [DIE_LINE_COLOR]: separation });
+  resources.set(PDFName.of('ColorSpace'), colorSpaces);
+  const overprint = page.node.newExtGState(
+    'GS',
+    context.obj({ Type: 'ExtGState', OP: true, op: true, OPM: 1 }),
+  );
+  return { colorSpace: PDFName.of(DIE_LINE_COLOR), overprint };
+}
+
+/**
  * Page 2: the collar label. Its picture is cut off at the printed area (the shape plus the
  * bleed); in the printer layout a thin line shows where to cut.
  */
@@ -186,16 +221,31 @@ async function writeCollarPage(pdf: PDFDocument, collar: CollarPage): Promise<vo
     height: mmToPt(plan.picture.height),
   });
   page.pushOperators(popGraphicsState());
-  if (plan.drawCutLine) {
+  const line = mmToPt(CROP_MARK_LINE_MM);
+  if (plan.cutLineStyle === 'print') {
     page.pushOperators(
       pushGraphicsState(),
       setStrokingColor(BLACK),
-      setLineWidth(mmToPt(CROP_MARK_LINE_MM)),
+      setLineWidth(line),
       ...outlinePath(plan.cutLine, pageHeight),
       stroke(),
       popGraphicsState(),
     );
+    return;
   }
+  // The die line: a spot colour the print shop's cutter recognises, overprinting, so it is
+  // never printed into the picture.
+  const { colorSpace, overprint } = addDieLineResources(pdf, page);
+  page.pushOperators(
+    pushGraphicsState(),
+    setGraphicsState(overprint),
+    PDFOperator.of(PDFOperatorNames.StrokingColorspace, [colorSpace]),
+    PDFOperator.of(PDFOperatorNames.StrokingColorN, [PDFNumber.of(1)]),
+    setLineWidth(line),
+    ...outlinePath(plan.cutLine, pageHeight),
+    stroke(),
+    popGraphicsState(),
+  );
 }
 
 /**
