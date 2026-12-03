@@ -8,6 +8,7 @@ import { applyDocumentLanguage } from './i18n/document';
 import { I18nProvider, useT } from './i18n/I18nContext';
 import { browserStorage, storeLanguage } from './i18n/storage';
 import { createEmptyDesign } from './model/schema';
+import type { LabelSize } from './print/geometry';
 import { LazyBottlePreview } from './preview/LazyBottlePreview';
 import { defaultBottleId } from './templates/catalog';
 
@@ -27,6 +28,8 @@ interface AppProps {
   labelSave?: LabelSave | null;
   /** The collar label may be offered: standalone always, embedded when the shop says so. */
   collarAllowed?: boolean;
+  /** The label size set by the shop's bottle (embedded): the shopper does not change it. */
+  labelSize?: LabelSize | null;
 }
 
 export function App({
@@ -35,12 +38,14 @@ export function App({
   initialBottleId,
   labelSave = null,
   collarAllowed = !embedded,
+  labelSize = null,
 }: AppProps) {
   const [language, setLanguage] = useState<Language>(initial);
   // Lives here, not in the editor: kept across language switches and shared with other views.
   const [editorState, dispatch] = useEditorState({
     ...createEmptyDesign(),
     bottleId: initialBottleId ?? defaultBottleId(),
+    ...(labelSize ? { labelSize } : {}),
   });
 
   function changeLanguage(next: Language) {
@@ -56,6 +61,7 @@ export function App({
       labelSave={embedded ? labelSave : null}
       fixedBottle={embedded}
       collarAllowed={collarAllowed}
+      fixedLabelSize={labelSize}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
   );

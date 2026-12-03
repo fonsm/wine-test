@@ -37,7 +37,11 @@ const CONTENT_TYPES: Record<string, string> = {
 /** Serves the fake shop page and the built embed files (dist-embed) as the CDN. */
 async function openShop(
   page: Page,
-  { withoutBottle = false, collar = false } = {},
+  {
+    withoutBottle = false,
+    collar = false,
+    labelSize = null,
+  }: { withoutBottle?: boolean; collar?: boolean; labelSize?: [number, number] | null } = {},
 ): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
@@ -83,6 +87,17 @@ async function openShop(
         if (document.readyState === 'interactive' && host) host.setAttribute('data-bottle', '');
       });
     });
+  }
+  if (labelSize) {
+    // The bottle's label size from its Bottle entry.
+    await page.addInitScript((size) => {
+      document.addEventListener('readystatechange', () => {
+        const host = document.querySelector('[data-wine-label-designer]');
+        if (document.readyState !== 'interactive' || !host) return;
+        host.setAttribute('data-label-width', String(size[0]));
+        host.setAttribute('data-label-height', String(size[1]));
+      });
+    }, labelSize);
   }
   if (collar) {
     // The product's Bottle entry offers the collar label (its yes/no field).
@@ -162,6 +177,34 @@ test('opening a design file for another bottle keeps the standard bottle', async
   await expect(preview).toHaveAttribute('data-bottle', 'bordeaux-750');
 });
 
+test("uses the bottle's label size from the shop, which the shopper does not change", async ({
+  page,
+}) => {
+  await openShop(page, { labelSize: [100, 70] });
+  await openPopup(page);
+  await expect(page.getByTestId('bottle-preview')).toHaveAttribute('data-mode', /3d|flat/, {
+    timeout: 20_000,
+  });
+  const canvas = popup(page).getByTestId('label-canvas').locator('canvas').first();
+  const aspect = async () => {
+    const box = await canvas.boundingBox();
+    return (box?.width ?? 0) / (box?.height ?? 1);
+  };
+  // Width over height with 3 mm bleed on every side.
+  const expected = (100 + 6) / (70 + 6);
+  await expect.poll(aspect).toBeCloseTo(expected, 2);
+  await expect(popup(page).getByLabel(de('editor:labelSize.title'), { exact: true })).toHaveCount(
+    0,
+  );
+
+  // A template keeps the bottle's size.
+  await popup(page)
+    .getByRole('group', { name: de('templates:templates') })
+    .getByRole('button', { name: de('templates:templateNames.classic') })
+    .click();
+  await expect.poll(aspect).toBeCloseTo(expected, 2);
+});
+
 test('offers the collar label only when the shop switches it on for the bottle', async ({
   page,
 }) => {
@@ -201,7 +244,8 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
       name: new RegExp(`^(${de('templates:title')}|${de('templates:titleTemplatesOnly')})$`),
     }),
     target.getByRole('button', { name: de('editor:addText') }),
-    target.getByRole('combobox', { name: de('editor:labelSize.title') }),
+    // A form field in both (the shop has no label size field: the bottle sets the size).
+    target.getByRole('radio', { name: de('export:layout.printer') }),
   ];
 
   // The same elements in the standalone app, in German.

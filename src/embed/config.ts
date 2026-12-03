@@ -14,6 +14,14 @@ import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
 import type { BottleShape } from '../templates/bottles';
 import { BOTTLES } from '../templates/catalog';
+import {
+  LABEL_HEIGHT_MM,
+  LABEL_WIDTH_MM,
+  MAX_LABEL_SIZE_MM,
+  MIN_LABEL_SIZE_MM,
+  isValidLabelSize,
+  type LabelSize,
+} from '../print/geometry';
 import { MIN_COLLAR_HEIGHT_MM, maxCollarHeightMm } from '../collar/geometry';
 
 export interface EmbedInput {
@@ -28,6 +36,9 @@ export interface EmbedInput {
   collar: string | undefined;
   /** data-collar-height: the collar's height in mm from the Bottle entry, or none (built-in). */
   collarHeight: string | undefined;
+  /** data-label-width, data-label-height: the bottle's label size in mm (the Bottle entry). */
+  labelWidth: string | undefined;
+  labelHeight: string | undefined;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -62,6 +73,8 @@ export interface EmbedConfig {
   bottle: BottleShape | null;
   /** The shopper may add a collar label (the shop's Bottle entry switches it on). */
   collarAllowed: boolean;
+  /** The label's size, set by the bottle in the shop: the shopper does not change it. */
+  labelSize: LabelSize;
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -179,6 +192,28 @@ function shopCollar(
   return { heightMm };
 }
 
+/** The bottle's label size from the shop, or the standard size (with a warning). */
+function shopLabelSize(input: EmbedInput, warnings: string[]): LabelSize {
+  const standard = { widthMm: LABEL_WIDTH_MM, heightMm: LABEL_HEIGHT_MM };
+  const width = input.labelWidth?.trim() ?? '';
+  const height = input.labelHeight?.trim() ?? '';
+  const fallback = (problem: string) => {
+    warnings.push(
+      `The bottle's label size: ${problem}; using ${String(LABEL_WIDTH_MM)} × ${String(LABEL_HEIGHT_MM)} mm.`,
+    );
+    return standard;
+  };
+  if (width === '' && height === '')
+    return fallback('not set (fields label_width_mm, label_height_mm)');
+  const size = { widthMm: Number(width), heightMm: Number(height) };
+  if (width === '' || height === '' || !isValidLabelSize(size)) {
+    return fallback(
+      `"${width}" × "${height}" mm is not a size from ${String(MIN_LABEL_SIZE_MM)} to ${String(MAX_LABEL_SIZE_MM)} mm`,
+    );
+  }
+  return size;
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
@@ -194,5 +229,6 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
   const labelOrder = parseLabelOrder(input, warnings);
   // Only for the product's own bottle: the standard bottle is a fallback, not a choice.
   const collarAllowed = bottle !== null && input.collar?.trim() === 'true';
-  return { language, bottle, collarAllowed, labelOrder, warnings };
+  const labelSize = shopLabelSize(input, warnings);
+  return { language, bottle, collarAllowed, labelSize, labelOrder, warnings };
 }
