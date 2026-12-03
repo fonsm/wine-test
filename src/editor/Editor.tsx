@@ -53,6 +53,11 @@ interface EditorProps {
   collarAllowed?: boolean;
   /** The label size is set from outside (the shop's bottle): no size choice. */
   fixedLabelSize?: LabelSize | null;
+  /**
+   * The "Print PDF" section (download for one's own printer or a print shop, calibration page).
+   * Not in the shop: there "Save label" makes the PDF for the order.
+   */
+  printDownload?: boolean;
 }
 
 export function Editor({
@@ -63,6 +68,7 @@ export function Editor({
   fixedBottle = false,
   collarAllowed = true,
   fixedLabelSize = null,
+  printDownload = true,
 }: EditorProps) {
   const t = useT();
   const design = state.history.present;
@@ -255,7 +261,7 @@ export function Editor({
           }}
         />
         {labelSave && <SaveLabelPanel design={design} save={labelSave} />}
-        <ExportPanel design={design} />
+        {printDownload && <ExportPanel design={design} />}
         <DesignFileControls
           design={design}
           onLoad={(loaded) => {

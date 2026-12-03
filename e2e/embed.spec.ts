@@ -6,14 +6,7 @@ import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { serializeDesign } from '../src/model/serialize';
 import { sampleDesign } from '../src/model/testing/fixtures';
-import {
-  DESIGN_INPUT,
-  IMAGE_INPUT,
-  captureDownloads,
-  chooseFile,
-  download,
-  openLayers,
-} from './helpers';
+import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, openLayers } from './helpers';
 import { privacyProblems, recordRequests, type AllowedSource } from './privacy';
 
 const SHOP = 'https://wine-shop.example';
@@ -205,6 +198,23 @@ test("uses the bottle's label size from the shop, which the shopper does not cha
   await expect.poll(aspect).toBeCloseTo(expected, 2);
 });
 
+test('the popup has no print download: "Save label" makes the PDF for the order', async ({
+  page,
+}) => {
+  await openShop(page);
+  await openPopup(page);
+  await expect(popup(page).getByRole('button', { name: de('export:label.save') })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(popup(page).getByRole('button', { name: de('export:download') })).toHaveCount(0);
+  await expect(
+    popup(page).getByRole('button', { name: de('export:downloadCalibration') }),
+  ).toHaveCount(0);
+  await expect(popup(page).getByRole('radio', { name: de('export:layout.printer') })).toHaveCount(
+    0,
+  );
+});
+
 test('offers the collar label only when the shop switches it on for the bottle', async ({
   page,
 }) => {
@@ -244,8 +254,8 @@ test("the shop theme's CSS does not change the app", async ({ page }) => {
       name: new RegExp(`^(${de('templates:title')}|${de('templates:titleTemplatesOnly')})$`),
     }),
     target.getByRole('button', { name: de('editor:addText') }),
-    // A form field in both (the shop has no label size field: the bottle sets the size).
-    target.getByRole('radio', { name: de('export:layout.printer') }),
+    // A form field in both (the shop has neither the label size nor the print download).
+    target.getByLabel(de('upload:label')),
   ];
 
   // The same elements in the standalone app, in German.
@@ -492,9 +502,17 @@ test("full flow: only the shop page and the app's files on the CDN, nothing abou
     canvas: { type: 'image/jpeg', width: 1200, height: 900 },
   });
   await expect(layers.getByRole('button', { name: de('editor:imageLayer') })).toBeVisible();
-  const { bytes } = await download(page, de('export:download'));
-  expect(new TextDecoder('latin1').decode(bytes.slice(0, 5))).toBe('%PDF-');
-  await expect(page.getByTestId('export-status')).toHaveText(de('export:done'));
+  // The PDF is made by "Save label" (the popup has no print download) and attached to the
+  // theme's form; nothing is sent before "Add to cart".
+  await popup(page)
+    .getByRole('button', { name: de('export:label.save') })
+    .click();
+  await expect(popup(page)).toBeHidden({ timeout: 20_000 });
+  expect(
+    await page
+      .locator('#product-form-main input[type="file"]')
+      .evaluate((field: HTMLInputElement) => field.files?.[0]?.type ?? ''),
+  ).toBe('application/pdf');
 
   const requests = await recordedRequests();
 
