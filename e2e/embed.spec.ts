@@ -689,6 +689,60 @@ test.describe('personalised label in a popup', () => {
     await expect(editButton(page)).toBeVisible();
   });
 
+  test('a label PDF over 20 MB is not attached, and the shopper is told what helps', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openShop(page);
+    await openPopup(page);
+    // Nine very detailed photos (noise does not compress): about 2.6 MB each in the PDF.
+    const input = popup(page).locator(IMAGE_INPUT);
+    for (let i = 0; i < 9; i++) {
+      await input.evaluate(async (element: HTMLInputElement, seed) => {
+        const [w, h] = [1500, 1950];
+        const canvas = new OffscreenCanvas(w, h);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('no 2d context');
+        const pixels = context.createImageData(w, h);
+        let s = 12_345 + seed;
+        for (let p = 0; p < pixels.data.length; p++) {
+          s = (s * 16_807) % 2_147_483_647;
+          pixels.data[p] = p % 4 === 3 ? 255 : s & 255;
+        }
+        context.putImageData(pixels, 0, 0);
+        const blob = await canvas.convertToBlob({ type: 'image/png' });
+        const files = new DataTransfer();
+        files.items.add(new File([blob], `detail-${String(seed)}.png`, { type: 'image/png' }));
+        element.files = files.files;
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+      }, i);
+      await openLayers(page);
+      await expect(
+        popup(page)
+          .getByRole('list', { name: de('editor:layers') })
+          .getByRole('button'),
+      ).toHaveCount(i + 1, { timeout: 30_000 });
+    }
+
+    await popup(page)
+      .getByRole('button', { name: de('export:label.save') })
+      .click();
+    const status = popup(page).getByTestId('save-label-status');
+    await expect(status).toContainText('MB', { timeout: 120_000 });
+    // Announced to screen readers as an alert.
+    await expect(status).toHaveAttribute('role', 'alert');
+    await expect(status).toContainText(/höchstens 20 MB/);
+    await expect(status).toContainText(/Fotos/);
+    // Nothing attached: the popup stays open, the label is not saved.
+    await expect(popup(page)).toBeVisible();
+    await expect(editButton(page)).toHaveCount(0);
+    expect(
+      await page
+        .locator('#product-form-main input[type="file"]')
+        .evaluate((field: HTMLInputElement) => field.files?.length ?? 0),
+    ).toBe(0);
+  });
+
   test('closing the popup while the PDF is still being made cancels the save', async ({ page }) => {
     await openShop(page);
     // The PDF code loads slowly, so the shopper can close the popup before it is ready.

@@ -31,6 +31,7 @@ export interface ExportMessages {
     save: string;
     saving: string;
     failed: string;
+    tooLarge: string;
   };
   calibration: {
     title: string;
@@ -77,6 +78,8 @@ const en: ExportMessages = {
     save: 'Save label',
     saving: 'Saving the label …',
     failed: 'The label could not be saved. Please try again.',
+    tooLarge:
+      'Your label is too large to send with the order ({{size}} MB, at most {{max}} MB). Please use fewer photos, or make large photos smaller on the label, then save again.',
   },
   calibration: {
     title: 'Calibration page',
@@ -125,6 +128,8 @@ const de: ExportMessages = {
     save: 'Etikett speichern',
     saving: 'Das Etikett wird gespeichert …',
     failed: 'Das Etikett konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    tooLarge:
+      'Ihr Etikett ist zu groß, um es mit der Bestellung zu senden ({{size}} MB, höchstens {{max}} MB). Bitte verwenden Sie weniger Fotos oder machen Sie große Fotos auf dem Etikett kleiner und speichern Sie dann erneut.',
   },
   calibration: {
     title: 'Kalibrierseite',
