@@ -24,11 +24,28 @@ export interface LabelSave {
   start: () => (pdf: Uint8Array, design: Design) => void;
 }
 
+/**
+ * The largest order PDF: Shopify accepts files up to 20 MB in the cart. Counted as decimal
+ * megabytes, a little below 20 MiB, so it stays under the limit whichever Shopify means.
+ */
+export const MAX_ORDER_PDF_BYTES = 20_000_000;
+
+/** Null if the PDF may be sent; otherwise its size and the limit in MB, for the message. */
+export function orderPdfTooLarge(bytes: number): { sizeMb: string; maxMb: string } | null {
+  if (bytes <= MAX_ORDER_PDF_BYTES) return null;
+  // Rounded up, so a PDF just over the limit never reads as "20.0 MB".
+  return {
+    sizeMb: (Math.ceil(bytes / 100_000) / 10).toFixed(1),
+    maxMb: String(MAX_ORDER_PDF_BYTES / 1_000_000),
+  };
+}
+
 export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSave }) {
   const t = useT();
   const headingId = useId();
   const noticeId = useId();
-  const [status, setStatus] = useState<'idle' | 'working' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'working' | 'error' | 'tooLarge'>('idle');
+  const [tooLarge, setTooLarge] = useState<{ sizeMb: string; maxMb: string } | null>(null);
 
   async function run() {
     if (status === 'working') return;
@@ -37,6 +54,13 @@ export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSa
     try {
       const { createLabelPdf } = await loadExport();
       const pdf = await createLabelPdf(design, ORDER_PDF_OPTIONS, t('export:labelTitle'));
+      // Too large for the cart: not attached, and the shopper is told what helps.
+      const problem = orderPdfTooLarge(pdf.bytes.length);
+      if (problem) {
+        setTooLarge(problem);
+        setStatus('tooLarge');
+        return;
+      }
       setStatus('idle');
       done(pdf.bytes, design);
     } catch {
@@ -64,8 +88,12 @@ export function SaveLabelPanel({ design, save }: { design: Design; save: LabelSa
         </button>
       </div>
       {status !== 'idle' && (
-        <p role={status === 'error' ? 'alert' : 'status'} data-testid="save-label-status">
-          {status === 'working' ? t('export:label.saving') : t('export:label.failed')}
+        <p role={status === 'working' ? 'status' : 'alert'} data-testid="save-label-status">
+          {status === 'working'
+            ? t('export:label.saving')
+            : status === 'tooLarge' && tooLarge
+              ? t('export:label.tooLarge', { size: tooLarge.sizeMb, max: tooLarge.maxMb })
+              : t('export:label.failed')}
         </p>
       )}
     </section>
