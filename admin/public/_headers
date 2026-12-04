@@ -1,0 +1,6 @@
+# Cloudflare Pages: only Shopify's admin may show this page in an iframe (iframe protection,
+# required by Shopify; see AGENTS.md, "Template editor in the Shopify admin").
+/*
+  Content-Security-Policy: frame-ancestors https://*.myshopify.com https://admin.shopify.com
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

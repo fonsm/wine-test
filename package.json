@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-static-output.mjs && node scripts/check-bundle-size.mjs && npm run build:embed",
+    "build": "tsc --noEmit && vite build && node scripts/check-static-output.mjs && node scripts/check-bundle-size.mjs && npm run build:embed && npm run build:admin",
     "build:embed": "vite build --config vite.embed.config.ts && node scripts/check-static-output.mjs dist-embed wine-label-designer.js --shopify",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
@@ -20,7 +20,8 @@
     "test:e2e:chrome": "playwright test --config playwright.chrome.config.ts",
     "audit": "npm audit --audit-level=moderate",
     "licenses": "node scripts/check-licenses.mjs",
-    "thumbnails": "node scripts/render-thumbnails.mjs"
+    "thumbnails": "node scripts/render-thumbnails.mjs",
+    "build:admin": "vite build --config vite.admin.config.ts"
   },
   "dependencies": {
     "i18next": "26.7.2",

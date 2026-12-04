@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-embed
+dist-admin
 coverage
 playwright-report
 test-results

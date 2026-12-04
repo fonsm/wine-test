@@ -136,6 +136,16 @@ How the embedded app behaves:
 - **Network rule** (decided by the project owner, see AGENTS.md): embedded, the app's files may come from the shop's domain and Shopify's CDN, still only `GET` and never with user data. The app itself sends nothing; the theme's "Add to cart" sends the label (the order upload below).
 - `e2e/embed.spec.ts` checks all this, and the order upload, in a fake product page (`e2e/shop/product.html`) with deliberately hostile theme CSS, a variant picker, two product forms and another product's form, like the themes tested in the development store, with the page and the app's files on two different origins, like a shop and its CDN.
 
+## Template editor in the Shopify admin
+
+The shop owner manages the label templates in an admin page of the Shopify app (decided by the project owner on 2026-12-04; rules in AGENTS.md, "Template editor in the Shopify admin"). Shopify shows it in an iframe in the shop's admin (App Home).
+
+- **Build:** `npm run build:admin` makes `dist-admin/`, a static site (part of `npm run build`). It is separate from the standalone app (`dist/`), which is not deployed.
+- **Hosting:** Cloudflare Pages, project `wine-label-admin` (`https://wine-label-admin.pages.dev`). `admin/public/_headers` sends `Content-Security-Policy: frame-ancestors https://*.myshopify.com https://admin.shopify.com`, so only Shopify's admin can show the page.
+- **Shopify's data:** `src/admin/api.ts` calls the Admin GraphQL API with `fetch('shopify:admin/api/graphql.json')`. App Bridge (loaded first, from `cdn.shopify.com`, with the app's client id in `<meta name="shopify-api-key">`) signs these requests for the shop owner, so there is no token and no server of our own. The Shopify app enables it with `embedded_app_direct_api_access` and asks for `read_metaobjects` and `read_metaobject_definitions`.
+- **State:** a proof that lists the shop's Bottle entries (shape, label size). Editing templates follows.
+- `e2e/admin.spec.ts` checks the built page with a stand-in for App Bridge and the shop: the list, the message outside the admin, and that it loads only its own files and App Bridge.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request. It runs lint, the type check, unit tests, the dependency audit, the license scan, the build with the static-output check, and the Playwright tests.

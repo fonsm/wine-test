@@ -1,0 +1,20 @@
+<!doctype html>
+<!--
+  The template editor in the Shopify admin (AGENTS.md, "Template editor in the Shopify admin").
+  Shopify shows this page in an iframe in the shop's admin. App Bridge must be the first script,
+  loaded from Shopify (not bundled, not async), with the app's client id (public by design).
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="shopify-api-key" content="dc51f5a5185962d486f6653a7f4884e4" />
+    <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+    <link rel="icon" href="data:," />
+    <title>Wine Label Wizard</title>
+  </head>
+  <body>
+    <div id="admin"></div>
+    <script type="module" src="../src/admin/main.tsx"></script>
+  </body>
+</html>

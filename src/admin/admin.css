@@ -1,0 +1,41 @@
+/* The admin page: plain and calm, like the Shopify admin around it. */
+.admin {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px max(5vw, 16px);
+}
+
+.admin h1 {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+}
+
+.admin-intro {
+  color: var(--color-muted);
+}
+
+.admin-bottles {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-bottles li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.admin-error {
+  padding: 12px 16px;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+  color: var(--color-error);
+  overflow-wrap: anywhere;
+}
