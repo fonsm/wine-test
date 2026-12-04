@@ -10,6 +10,8 @@ import {
   listAllTemplates,
   listBottles,
   listShopGraphics,
+  publishEntry,
+  shopSeesGraphics,
   loadTemplates,
   saveTemplate,
   setBottleTemplates,
@@ -376,6 +378,7 @@ describe('the shop\'s graphics (AGENTS.md, "Shop graphics")', () => {
         name: 'Our logo',
         url: 'https://cdn.shopify.com/s/files/1/logo.svg?v=1',
         oneColour: true,
+        active: true,
       },
     ]);
     expect(sent(calls[1]).variables).toEqual({ type: 'graphic' });
@@ -444,6 +447,7 @@ describe('the shop\'s graphics (AGENTS.md, "Shop graphics")', () => {
       name: 'Divider',
       url: 'https://cdn.shopify.com/s/files/1/divider.svg?v=9',
       oneColour: true,
+      active: true,
     });
     // 1: where to upload, for an SVG of this size.
     expect(sent(calls[0]).variables).toEqual({
@@ -497,5 +501,79 @@ describe('the shop\'s graphics (AGENTS.md, "Shop graphics")', () => {
     await expect(
       uploadShopGraphic({ file, name: 'A', oneColour: false }, { fetchFn: fetch }),
     ).rejects.toThrow('File size is too large');
+  });
+});
+
+describe('entries the shop can see (definitions with an Active/Draft status)', () => {
+  const publishable = (type: string, name: string, storefront = 'PUBLIC_READ') => ({
+    data: {
+      metaobjectDefinitions: {
+        nodes: [
+          { type, name, access: { storefront }, capabilities: { publishable: { enabled: true } } },
+        ],
+      },
+    },
+  });
+  const created = {
+    data: {
+      metaobjectCreate: {
+        metaobject: { id: 'gid://shopify/Metaobject/9', handle: 'x' },
+        userErrors: [],
+      },
+    },
+  };
+  const updated = (id: string) => ({
+    data: { metaobjectUpdate: { metaobject: { id }, userErrors: [] } },
+  });
+
+  it('a new template is made Active, so the shop shows it (new entries start as Draft)', async () => {
+    const { fetch, calls } = fakeFetch(
+      publishable('label_template', 'Label template'),
+      created,
+      updated('gid://shopify/Metaobject/9'),
+      updated('gid://shopify/Metaobject/1'),
+    );
+    await createTemplate({ id: 'gid://shopify/Metaobject/1', templateIds: [] }, 'New', {}, fetch);
+    expect(sent(calls[2]).variables).toEqual({
+      id: 'gid://shopify/Metaobject/9',
+      metaobject: { capabilities: { publishable: { status: 'ACTIVE' } } },
+    });
+  });
+
+  it('lists a draft graphic as not active', async () => {
+    const { fetch } = fakeFetch(publishable('graphic', 'Graphic'), {
+      data: {
+        metaobjects: {
+          nodes: [
+            {
+              id: 'gid://shopify/Metaobject/40',
+              handle: 'logo',
+              capabilities: { publishable: { status: 'DRAFT' } },
+              fields: [
+                { key: 'name', value: 'Logo', reference: null },
+                { key: 'file', value: 'f', reference: { url: 'https://cdn.shopify.com/logo.svg' } },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect((await listShopGraphics(fetch))[0]?.active).toBe(false);
+  });
+
+  it('publishes an entry (Active)', async () => {
+    const { fetch, calls } = fakeFetch(updated('gid://shopify/Metaobject/40'));
+    await publishEntry('gid://shopify/Metaobject/40', fetch);
+    expect(sent(calls[0]).variables).toEqual({
+      id: 'gid://shopify/Metaobject/40',
+      metaobject: { capabilities: { publishable: { status: 'ACTIVE' } } },
+    });
+  });
+
+  it('knows whether the shop page can read the Graphic entries (storefront access)', async () => {
+    expect(await shopSeesGraphics(fakeFetch(publishable('graphic', 'Graphic')).fetch)).toBe(true);
+    expect(await shopSeesGraphics(fakeFetch(publishable('graphic', 'Graphic', 'NONE')).fetch)).toBe(
+      false,
+    );
   });
 });

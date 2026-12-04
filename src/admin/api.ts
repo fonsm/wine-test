@@ -63,9 +63,26 @@ export interface AdminBottle {
 
 const definitionsSchema = z.object({
   metaobjectDefinitions: z.object({
-    nodes: z.array(z.object({ type: z.string(), name: z.string() })),
+    nodes: z.array(
+      z.object({
+        type: z.string(),
+        name: z.string(),
+        access: z.object({ storefront: z.string() }).nullish(),
+        capabilities: z
+          .object({ publishable: z.object({ enabled: z.boolean() }).nullish() })
+          .nullish(),
+      }),
+    ),
   }),
 });
+
+interface Definition {
+  type: string;
+  /** Entries have an Active/Draft status: new ones start as Draft, which shops do not show. */
+  publishable: boolean;
+  /** The shop page (Liquid) can read the entries. */
+  storefront: boolean;
+}
 
 const entriesSchema = z.object({
   metaobjects: z.object({
@@ -80,10 +97,16 @@ const entriesSchema = z.object({
   }),
 });
 
-/** The metaobject type of the shop's definition with this name ("Bottle", "Label template"). */
-async function definitionType(name: string, fetchFn?: Fetch): Promise<string> {
+/** The shop's definition with this name ("Bottle", "Label template", "Graphic"). */
+async function definitionOf(name: string, fetchFn?: Fetch): Promise<Definition> {
   const data = definitionsSchema.parse(
-    await adminQuery('{ metaobjectDefinitions(first: 50) { nodes { type name } } }', {}, fetchFn),
+    await adminQuery(
+      `{ metaobjectDefinitions(first: 50) {
+        nodes { type name access { storefront } capabilities { publishable { enabled } } }
+      } }`,
+      {},
+      fetchFn,
+    ),
   );
   const definition = data.metaobjectDefinitions.nodes.find(
     (node) => node.name.trim().toLowerCase() === name.toLowerCase(),
@@ -91,7 +114,28 @@ async function definitionType(name: string, fetchFn?: Fetch): Promise<string> {
   if (!definition) {
     throw new AdminApiError(`The shop has no metaobject definition named "${name}".`);
   }
-  return definition.type;
+  return {
+    type: definition.type,
+    publishable: definition.capabilities?.publishable?.enabled === true,
+    storefront: (definition.access?.storefront ?? 'PUBLIC_READ') !== 'NONE',
+  };
+}
+
+/** The metaobject type of the shop's definition with this name. */
+async function definitionType(name: string, fetchFn?: Fetch): Promise<string> {
+  return (await definitionOf(name, fetchFn)).type;
+}
+
+/** Makes an entry Active, so the shop shows it (for definitions with an Active/Draft status). */
+export async function publishEntry(id: string, fetchFn?: Fetch): Promise<void> {
+  mutationId(
+    await adminQuery(
+      UPDATE,
+      { id, metaobject: { capabilities: { publishable: { status: 'ACTIVE' } } } },
+      fetchFn,
+    ),
+    'metaobjectUpdate',
+  );
 }
 
 /** The shop's Bottle entries, with their shape and label size. */
@@ -297,7 +341,8 @@ export async function createTemplate(
   fetchFn?: Fetch,
 ): Promise<string> {
   const fields = templateFields(name, design);
-  const type = await definitionType(TEMPLATE_DEFINITION_NAME, fetchFn);
+  const definition = await definitionOf(TEMPLATE_DEFINITION_NAME, fetchFn);
+  const type = definition.type;
   const id = mutationId(
     await adminQuery(
       `mutation Create($metaobject: MetaobjectCreateInput!) {
@@ -308,6 +353,8 @@ export async function createTemplate(
     ),
     'metaobjectCreate',
   );
+  // New entries start as Draft, which the shop does not show.
+  if (definition.publishable) await publishEntry(id, fetchFn);
   await setBottleTemplates(bottle.id, [...bottle.templateIds, id], fetchFn);
   return id;
 }
@@ -332,6 +379,8 @@ export interface AdminShopGraphic {
   /** The file on Shopify's CDN. */
   url: string;
   oneColour: boolean;
+  /** Shown in the shop (Active); false for a Draft. */
+  active: boolean;
 }
 
 /** The file is not a plain drawing (src/graphics/check.ts): nothing was sent. */
@@ -347,6 +396,9 @@ const graphicsSchema = z.object({
       z.object({
         id: z.string(),
         handle: z.string(),
+        capabilities: z
+          .object({ publishable: z.object({ status: z.string() }).nullish() })
+          .nullish(),
         fields: z.array(
           z.object({
             key: z.string(),
@@ -373,6 +425,7 @@ export async function listShopGraphics(fetchFn?: Fetch): Promise<AdminShopGraphi
         metaobjects(type: $type, first: 250) {
           nodes {
             id handle
+            capabilities { publishable { status } }
             fields {
               key value
               reference { ... on GenericFile { url } ... on MediaImage { image { url } } }
@@ -396,9 +449,15 @@ export async function listShopGraphics(fetchFn?: Fetch): Promise<AdminShopGraphi
         name: field('name')?.value ?? node.handle,
         url,
         oneColour: field('one_colour')?.value === 'true',
+        active: node.capabilities?.publishable?.status !== 'DRAFT',
       },
     ];
   });
+}
+
+/** Whether the shop page can read the Graphic entries (the definition's storefront access). */
+export async function shopSeesGraphics(fetchFn?: Fetch): Promise<boolean> {
+  return (await definitionOf(GRAPHIC_DEFINITION_NAME, fetchFn)).storefront;
 }
 
 const userErrorsSchema = z.array(z.object({ message: z.string() }));
@@ -528,8 +587,9 @@ export async function uploadShopGraphic(
   }
   if (!url) throw new AdminApiError('Shopify did not finish the file in time. Try again later.');
 
-  // 5. The Graphic entry.
-  const type = await definitionType(GRAPHIC_DEFINITION_NAME, fetchFn);
+  // 5. The Graphic entry, Active so the shop shows it.
+  const definition = await definitionOf(GRAPHIC_DEFINITION_NAME, fetchFn);
+  const type = definition.type;
   const entry = z
     .object({
       metaobjectCreate: z.object({
@@ -560,5 +620,12 @@ export async function uploadShopGraphic(
     ).metaobjectCreate;
   throwUserErrors(entry.userErrors);
   if (!entry.metaobject) throw new AdminApiError('Shopify sent no result.');
-  return { ...entry.metaobject, name: graphic.name, url, oneColour: graphic.oneColour };
+  if (definition.publishable) await publishEntry(entry.metaobject.id, fetchFn);
+  return {
+    ...entry.metaobject,
+    name: graphic.name,
+    url,
+    oneColour: graphic.oneColour,
+    active: true,
+  };
 }

@@ -5,16 +5,23 @@ import { useEffect, useId, useState } from 'react';
 import { useT } from '../i18n/I18nContext';
 import { SHOP_GRAPHIC_PREFIX } from '../graphics/library';
 import { cachedGraphicSvg, graphicDataUrl, loadGraphicSvg } from '../graphics/load';
-import { SvgRefusedError, uploadShopGraphic, type AdminShopGraphic } from './api';
+import { SvgRefusedError, publishEntry, uploadShopGraphic, type AdminShopGraphic } from './api';
 
 export type ShopGraphicsState =
   | { kind: 'loading' }
-  | { kind: 'ready'; graphics: AdminShopGraphic[] }
+  | {
+      kind: 'ready';
+      graphics: AdminShopGraphic[];
+      /** The shop page can read the Graphic entries (storefront access). */
+      shopSees: boolean;
+    }
   | { kind: 'failed'; details: string };
 
 interface ShopGraphicsProps {
   state: ShopGraphicsState;
   onUploaded: (graphic: AdminShopGraphic) => void;
+  /** A draft graphic was made active. */
+  onPublished: (id: string) => void;
   onBack: () => void;
 }
 
@@ -46,7 +53,7 @@ function Preview({ graphic }: { graphic: AdminShopGraphic }) {
   );
 }
 
-export function ShopGraphics({ state, onUploaded, onBack }: ShopGraphicsProps) {
+export function ShopGraphics({ state, onUploaded, onPublished, onBack }: ShopGraphicsProps) {
   const t = useT();
   const listId = useId();
   const fileId = useId();
@@ -56,6 +63,17 @@ export function ShopGraphics({ state, onUploaded, onBack }: ShopGraphicsProps) {
   const [name, setName] = useState('');
   const [oneColour, setOneColour] = useState(true);
   const [upload, setUpload] = useState<Upload>({ kind: 'idle' });
+  const [publishError, setPublishError] = useState<string | null>(null);
+
+  async function publish(id: string) {
+    setPublishError(null);
+    try {
+      await publishEntry(id);
+      onPublished(id);
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   async function submit() {
     if (!file || upload.kind === 'uploading') return;
@@ -94,6 +112,14 @@ export function ShopGraphics({ state, onUploaded, onBack }: ShopGraphicsProps) {
           {t('admin:uploadFailed', { details: state.details })}
         </p>
       )}
+      {state.kind === 'ready' && !state.shopSees && (
+        <p className="admin-error">{t('admin:storefrontOff')}</p>
+      )}
+      {publishError && (
+        <p role="alert" className="admin-error">
+          {t('admin:uploadFailed', { details: publishError })}
+        </p>
+      )}
       {state.kind === 'ready' && state.graphics.length === 0 && <p>{t('admin:noGraphics')}</p>}
       {state.kind === 'ready' && state.graphics.length > 0 && (
         <ul className="admin-templates" aria-labelledby={listId}>
@@ -102,8 +128,22 @@ export function ShopGraphics({ state, onUploaded, onBack }: ShopGraphicsProps) {
               <Preview graphic={graphic} />
               {/* The name is the shop's own text. */}
               <strong>{graphic.name}</strong>
-              <span className="editor-hint">
-                {graphic.oneColour ? t('admin:oneColourShort') : t('admin:ownColours')}
+              <span className="admin-actions">
+                <span className="editor-hint">
+                  {graphic.oneColour ? t('admin:oneColourShort') : t('admin:ownColours')}
+                </span>
+                {!graphic.active && (
+                  <>
+                    <span className="admin-error">{t('admin:draft')}</span>
+                    <button
+                      type="button"
+                      aria-label={`${t('admin:publish')}: ${graphic.name}`}
+                      onClick={() => void publish(graphic.id)}
+                    >
+                      {t('admin:publish')}
+                    </button>
+                  </>
+                )}
               </span>
             </li>
           ))}

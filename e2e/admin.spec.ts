@@ -421,3 +421,43 @@ test('a shop without the Graphic definition: says what to create, the bottles st
   await page.getByRole('button', { name: t('admin:back') }).click();
   await expect(page.getByRole('list', { name: t('admin:bottles') })).toBeVisible();
 });
+
+test('a draft graphic is marked, and "Show in the shop" makes it active', async ({ page }) => {
+  const draft = {
+    id: 'gid://shopify/Metaobject/41',
+    handle: 'draft-logo',
+    capabilities: { publishable: { status: 'DRAFT' } },
+    fields: [
+      { key: 'name', value: 'Draft logo', reference: null },
+      { key: 'file', value: 'f', reference: { url: `${SHOP_FILES}/draft.svg?v=1` } },
+      { key: 'one_colour', value: 'false', reference: null },
+    ],
+  };
+  await openGraphics(page, { ...withGraphics, graphics: [draft] });
+  const item = graphicsList(page).getByRole('listitem').filter({ hasText: 'Draft logo' });
+  await expect(item).toContainText(t('admin:draft'));
+  await item.getByRole('button', { name: `${t('admin:publish')}: Draft logo` }).click();
+  await expect(item).not.toContainText(t('admin:draft'));
+  const [call] = await shopCalls(page);
+  expect(call?.update?.id).toBe('gid://shopify/Metaobject/41');
+  expect(JSON.stringify(call?.update)).toContain('"status":"ACTIVE"');
+});
+
+test('warns when the shop page cannot read the graphics (storefront access off)', async ({
+  page,
+}) => {
+  const hidden: Answers = {
+    ...withGraphics,
+    definitions: {
+      metaobjectDefinitions: {
+        nodes: [
+          { type: 'bottle', name: 'Bottle' },
+          { type: 'graphic', name: 'Graphic', access: { storefront: 'NONE' } },
+        ],
+      },
+    },
+  };
+  await openGraphics(page, hidden);
+  await expect(page.getByText(t('admin:storefrontOff'))).toBeVisible();
+});
+

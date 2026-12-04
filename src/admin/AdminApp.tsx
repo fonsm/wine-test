@@ -6,6 +6,7 @@ import { setShopGraphics } from '../graphics/library';
 import {
   listBottles,
   listShopGraphics,
+  shopSeesGraphics,
   type AdminBottle,
   type AdminShopGraphic,
   type AdminTemplate,
@@ -44,10 +45,10 @@ export function AdminApp() {
   // The shop's graphics: optional, so the bottles work without them.
   useEffect(() => {
     let active = true;
-    listShopGraphics()
-      .then((list) => {
+    Promise.all([listShopGraphics(), shopSeesGraphics()])
+      .then(([list, shopSees]) => {
         registerShopGraphics(list);
-        if (active) setGraphics({ kind: 'ready', graphics: list });
+        if (active) setGraphics({ kind: 'ready', graphics: list, shopSees });
       })
       .catch((error: unknown) => {
         if (active) {
@@ -147,8 +148,24 @@ export function AdminApp() {
             setGraphics((current) => {
               const list = [...(current.kind === 'ready' ? current.graphics : []), graphic];
               registerShopGraphics(list);
-              return { kind: 'ready', graphics: list };
+              return {
+                kind: 'ready',
+                graphics: list,
+                shopSees: current.kind !== 'ready' || current.shopSees,
+              };
             });
+          }}
+          onPublished={(id) => {
+            setGraphics((current) =>
+              current.kind === 'ready'
+                ? {
+                    ...current,
+                    graphics: current.graphics.map((graphic) =>
+                      graphic.id === id ? { ...graphic, active: true } : graphic,
+                    ),
+                  }
+                : current,
+            );
           }}
         />
       )}

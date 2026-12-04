@@ -57,6 +57,9 @@ export interface AdminMessages {
   uploaded: string;
   refused: string;
   uploadFailed: string;
+  draft: string;
+  publish: string;
+  storefrontOff: string;
 }
 
 const en: AdminMessages = {
@@ -121,6 +124,10 @@ const en: AdminMessages = {
   uploaded: 'Uploaded: {{name}}',
   refused: 'This file cannot be used: {{details}}',
   uploadFailed: 'The upload failed: {{details}}',
+  draft: 'Draft: not shown in the shop',
+  publish: 'Show in the shop',
+  storefrontOff:
+    'The shop page cannot read these graphics yet: in Settings → Custom data → Metaobjects → Graphic, turn on storefront access.',
 };
 
 const de: AdminMessages = {
@@ -186,6 +193,10 @@ const de: AdminMessages = {
   uploaded: 'Hochgeladen: {{name}}',
   refused: 'Diese Datei kann nicht verwendet werden: {{details}}',
   uploadFailed: 'Das Hochladen ist fehlgeschlagen: {{details}}',
+  draft: 'Entwurf: im Shop nicht sichtbar',
+  publish: 'Im Shop zeigen',
+  storefrontOff:
+    'Die Shop-Seite kann diese Grafiken noch nicht lesen: Schalten Sie unter Einstellungen → Benutzerdefinierte Daten → Metaobjekte → Graphic den Storefront-Zugriff ein.',
 };
 
 export const adminMessages = { en, de } as const;
