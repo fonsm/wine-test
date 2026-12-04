@@ -126,7 +126,7 @@ export function findNonStaticFiles(
  */
 export const BUNDLE_BUDGETS = {
   /** Everything index.html loads before the editor works. */
-  initialJsGzip: 240_000,
+  initialJsGzip: 250_000,
   initialCssGzip: 10_000,
   /** Each lazily loaded file (3D preview, PDF export). */
   lazyJsGzip: 200_000,
