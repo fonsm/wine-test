@@ -6,6 +6,7 @@ import {
   TemplateTooLargeError,
   adminQuery,
   createTemplate,
+  listAllTemplates,
   listBottles,
   loadTemplates,
   saveTemplate,
@@ -291,5 +292,44 @@ describe('the template editor: reading and writing label templates', () => {
       id: 'gid://shopify/Metaobject/1',
       metaobject: { fields: [{ key: 'templates', value: '["gid://shopify/Metaobject/11"]' }] },
     });
+  });
+});
+
+describe("listAllTemplates (the shop's templates, to add one to a bottle)", () => {
+  it('lists every Label template entry with its name, design and label size', async () => {
+    const design = {
+      format: 'dl-school-wine-label',
+      schemaVersion: 2,
+      labelSize: { widthMm: 100, heightMm: 80 },
+      elements: [],
+    };
+    const { fetch, calls } = fakeFetch(
+      {
+        data: {
+          metaobjectDefinitions: { nodes: [{ type: 'label_template', name: 'Label template' }] },
+        },
+      },
+      {
+        data: {
+          metaobjects: {
+            nodes: [
+              {
+                id: 'gid://shopify/Metaobject/20',
+                handle: 'silver',
+                displayName: 'Silver',
+                fields: [
+                  { key: 'name', value: 'Silver' },
+                  { key: 'design', value: JSON.stringify(design) },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    );
+    expect(await listAllTemplates(fetch)).toEqual([
+      { id: 'gid://shopify/Metaobject/20', handle: 'silver', name: 'Silver', design },
+    ]);
+    expect(sent(calls[1]).variables).toEqual({ type: 'label_template' });
   });
 });

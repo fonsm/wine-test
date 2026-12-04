@@ -5,6 +5,7 @@ import { useT } from '../i18n/I18nContext';
 import type { Design } from '../model/schema';
 import { parseDesignJson } from '../model/serialize';
 import { useLiveThumbnail } from '../templates/liveThumbnail';
+import { AddTemplate } from './AddTemplate';
 import { loadTemplates, setBottleTemplates, type AdminBottle, type AdminTemplate } from './api';
 
 interface TemplateListProps {
@@ -22,7 +23,7 @@ export function storedDesign(template: AdminTemplate): Design | null {
   return loaded.ok ? loaded.design : null;
 }
 
-function Preview({ template }: { template: AdminTemplate }) {
+export function TemplatePreview({ template }: { template: AdminTemplate }) {
   const design = storedDesign(template);
   return design ? <DrawnPreview design={design} /> : <span className="admin-preview" />;
 }
@@ -46,6 +47,7 @@ export function TemplateList({ bottle, onBack, onEdit, onTemplateIds }: Template
   const [templates, setTemplates] = useState<AdminTemplate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -73,6 +75,15 @@ export function TemplateList({ bottle, onBack, onEdit, onTemplateIds }: Template
     }
   }
 
+  /** Links an existing template after the bottle's others. */
+  async function addExisting(template: AdminTemplate) {
+    const ids = [...bottle.templateIds, template.id];
+    await setBottleTemplates(bottle.id, ids);
+    setTemplates((current) => [...(current ?? []), template]);
+    onTemplateIds(ids);
+    setAdding(false);
+  }
+
   return (
     <section className="admin-panel">
       <button type="button" className="admin-back" onClick={onBack}>
@@ -92,7 +103,7 @@ export function TemplateList({ bottle, onBack, onEdit, onTemplateIds }: Template
         <ul className="admin-templates" aria-labelledby={listId}>
           {templates.map((template) => (
             <li key={template.id}>
-              <Preview template={template} />
+              <TemplatePreview template={template} />
               {/* The name is the shop's own text. */}
               <strong>{template.name}</strong>
               <span className="admin-actions">
@@ -136,15 +147,35 @@ export function TemplateList({ bottle, onBack, onEdit, onTemplateIds }: Template
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        className="export-primary"
-        onClick={() => {
-          onEdit(null);
-        }}
-      >
-        {t('admin:newTemplate')}
-      </button>
+      <div className="admin-actions">
+        <button
+          type="button"
+          className="export-primary"
+          onClick={() => {
+            onEdit(null);
+          }}
+        >
+          {t('admin:newTemplate')}
+        </button>
+        <button
+          type="button"
+          aria-expanded={adding}
+          onClick={() => {
+            setAdding(!adding);
+          }}
+        >
+          {t('admin:addExisting')}
+        </button>
+      </div>
+      {adding && (
+        <AddTemplate
+          bottle={bottle}
+          onAdd={addExisting}
+          onClose={() => {
+            setAdding(false);
+          }}
+        />
+      )}
     </section>
   );
 }

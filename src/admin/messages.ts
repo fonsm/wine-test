@@ -31,6 +31,14 @@ export interface AdminMessages {
   saveFailed: string;
   tooLarge: string;
   brokenDesign: string;
+  addExisting: string;
+  otherTemplates: string;
+  loadingOther: string;
+  noOtherTemplates: string;
+  search: string;
+  add: string;
+  otherSize: string;
+  close: string;
 }
 
 const en: AdminMessages = {
@@ -66,6 +74,14 @@ const en: AdminMessages = {
     'The template is too large for Shopify ({{size}} kB, at most {{max}} kB). Remove photos or make them smaller.',
   brokenDesign:
     'This template could not be opened: it is not a valid design. You can start it again from an empty label.',
+  addExisting: 'Add existing template',
+  otherTemplates: 'Templates in your shop',
+  loadingOther: "Loading your shop's templates…",
+  noOtherTemplates: 'Every template of your shop is already on this bottle.',
+  search: 'Search by name',
+  add: 'Add',
+  otherSize: 'Made for {{size}}; it is fitted to this bottle.',
+  close: 'Close',
 };
 
 const de: AdminMessages = {
@@ -102,6 +118,14 @@ const de: AdminMessages = {
     'Die Vorlage ist zu groß für Shopify ({{size}} kB, höchstens {{max}} kB). Entfernen Sie Fotos oder machen Sie sie kleiner.',
   brokenDesign:
     'Diese Vorlage konnte nicht geöffnet werden: Sie ist kein gültiges Design. Sie können sie mit einem leeren Etikett neu beginnen.',
+  addExisting: 'Vorhandene Vorlage hinzufügen',
+  otherTemplates: 'Vorlagen in Ihrem Shop',
+  loadingOther: 'Die Vorlagen Ihres Shops werden geladen …',
+  noOtherTemplates: 'Alle Vorlagen Ihres Shops sind bereits an dieser Flasche.',
+  search: 'Nach Name suchen',
+  add: 'Hinzufügen',
+  otherSize: 'Erstellt für {{size}}; wird an diese Flasche angepasst.',
+  close: 'Schließen',
 };
 
 export const adminMessages = { en, de } as const;

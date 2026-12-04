@@ -49,7 +49,9 @@ async function openAdmin(page: Page, answers: Answers | null) {
       const calls = ((window as unknown as { shopCalls?: unknown[] }).shopCalls ??= []);
       let data: unknown;
       if (query.includes('metaobjectDefinitions')) data = shop.definitions;
-      else if (query.includes('metaobjects(type')) data = shop.bottles;
+      else if (query.includes('metaobjects(type') && variables.type === 'label_template') {
+        data = { metaobjects: { nodes: Object.values(shop.templates ?? {}) } };
+      } else if (query.includes('metaobjects(type')) data = shop.bottles;
       else if (query.includes('nodes(ids')) {
         const ids = variables.ids as string[];
         data = { nodes: ids.map((id) => shop.templates?.[id] ?? null) };
@@ -81,6 +83,18 @@ const shop: Answers = {
     },
   },
   templates: {
+    'gid://shopify/Metaobject/20': {
+      id: 'gid://shopify/Metaobject/20',
+      handle: 'silver-wide',
+      displayName: 'Silver wide',
+      fields: [
+        { key: 'name', value: 'Silver wide' },
+        {
+          key: 'design',
+          value: JSON.stringify({ ...classicTemplate, labelSize: { widthMm: 100, heightMm: 80 } }),
+        },
+      ],
+    },
     'gid://shopify/Metaobject/10': {
       id: 'gid://shopify/Metaobject/10',
       handle: 'gold-classic',
@@ -224,4 +238,34 @@ test('unlinks a template from the bottle after a confirmation, without deleting 
   expect(call?.update?.id).toBe('gid://shopify/Metaobject/1');
   expect(fieldOf(call, 'templates')).toBe('[]');
   expect((await shopCalls(page)).some((each) => each.create)).toBe(false);
+});
+
+test('adds an existing template of the shop to the bottle', async ({ page }) => {
+  await openBottle(page, 'Schlegel olive');
+  await page.getByRole('button', { name: t('admin:addExisting') }).click();
+  const choices = page.getByRole('list', { name: t('admin:otherTemplates') }).getByRole('listitem');
+  // Only templates the bottle does not have yet; one made for another size says so.
+  await expect(choices).toHaveCount(1);
+  await expect(choices.first()).toContainText('Silver wide');
+  await expect(choices.first()).toContainText(t('admin:otherSize', { size: '100 × 80 mm' }));
+
+  await page.getByRole('button', { name: `${t('admin:add')}: Silver wide` }).click();
+  const linked = page.getByRole('list', { name: t('admin:templates') }).getByRole('listitem');
+  await expect(linked).toHaveCount(2);
+  await expect(linked.nth(1)).toContainText('Silver wide');
+  const [call] = await shopCalls(page);
+  expect(call?.update?.id).toBe('gid://shopify/Metaobject/1');
+  expect(fieldOf(call, 'templates')).toBe(
+    JSON.stringify(['gid://shopify/Metaobject/10', 'gid://shopify/Metaobject/20']),
+  );
+});
+
+test('finds a template to add by its name', async ({ page }) => {
+  await openBottle(page, 'Champagne gold');
+  await page.getByRole('button', { name: t('admin:addExisting') }).click();
+  const choices = page.getByRole('list', { name: t('admin:otherTemplates') }).getByRole('listitem');
+  await expect(choices).toHaveCount(2);
+  await page.getByLabel(t('admin:search')).fill('silver');
+  await expect(choices).toHaveCount(1);
+  await expect(choices.first()).toContainText('Silver wide');
 });

@@ -192,18 +192,46 @@ export async function loadTemplates(
       fetchFn,
     ),
   );
-  return data.nodes.flatMap((node) => {
-    if (!node) return [];
-    const field = (key: string) => node.fields.find((each) => each.key === key)?.value ?? null;
-    return [
-      {
-        id: node.id,
-        handle: node.handle,
-        name: field('name') ?? node.handle,
-        design: parseJson(field('design')),
-      },
-    ];
-  });
+  return data.nodes.flatMap((node) => (node ? [toTemplate(node)] : []));
+}
+
+type TemplateNode = { id: string; handle: string; fields: { key: string; value: string | null }[] };
+
+function toTemplate(node: TemplateNode): AdminTemplate {
+  const field = (key: string) => node.fields.find((each) => each.key === key)?.value ?? null;
+  return {
+    id: node.id,
+    handle: node.handle,
+    name: field('name') ?? node.handle,
+    design: parseJson(field('design')),
+  };
+}
+
+/** All the shop's Label template entries (for adding one to a bottle), by name. */
+export async function listAllTemplates(fetchFn?: Fetch): Promise<AdminTemplate[]> {
+  const type = await definitionType(TEMPLATE_DEFINITION_NAME, fetchFn);
+  const data = z
+    .object({
+      metaobjects: z.object({
+        nodes: z.array(
+          z.object({
+            id: z.string(),
+            handle: z.string(),
+            fields: z.array(z.object({ key: z.string(), value: z.string().nullable() })),
+          }),
+        ),
+      }),
+    })
+    .parse(
+      await adminQuery(
+        `query AllTemplates($type: String!) {
+          metaobjects(type: $type, first: 250) { nodes { id handle fields { key value } } }
+        }`,
+        { type },
+        fetchFn,
+      ),
+    );
+  return data.metaobjects.nodes.map(toTemplate).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const mutationSchema = z.object({
