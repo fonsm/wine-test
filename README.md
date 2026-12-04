@@ -244,6 +244,15 @@ Built-in drawings for labels (decided by the project owner on 2026-12-04): frame
 - **Rules for every file** (`src/graphics/library.test.ts`): plain shapes only (no scripts, text, images, links, styles or event attributes; `url()` only for its own patterns), a size and a `viewBox`, at most 40 kB, a name in English and German, and an entry in LICENSES.md. Sources so far: drawn for the app (CC0), Lucide icons (ISC), Twemoji (CC BY 4.0).
 - **Adding a graphic:** put the cleaned file into `src/graphics/svg/` (one colour: `currentColor` only), add it to `GRAPHICS` in `library.ts`, give it a name in `src/graphics/messages.ts`, and an entry in LICENSES.md; the tests check the rest.
 
+## Shop graphics
+
+Each shop can add its own label graphics (decided by the project owner on 2026-12-04, AGENTS.md "Shop graphics"): SVG drawings stored as "Graphic" metaobject entries with the file in the shop's Files. The designer offers them first in the "Graphics" panel, under **From the shop**, in the shop popup and in the template editor.
+
+- **Upload (admin page only):** "Manage graphics" → SVG file, name, "One colour". `src/graphics/check.ts` checks the file first (plain shapes only: no scripts, text, embedded images, links, styles or event attributes, no DOCTYPE, `url()` only to its own parts, at most 200 kB; an XML header, comments, titles and ids from design programs are fine). The checked drawing is uploaded through Shopify's staged upload (`stagedUploadsCreate`, then the file to Shopify's upload target, `fileCreate`), and a Graphic entry is created (`uploadShopGraphic` in `src/admin/api.ts`).
+- **In the shop:** the block writes the entries into a `data-graphics` JSON script. `setShopGraphics` keeps only https files on Shopify's CDN or the shop's own domain, and only Shopify's file version (`?v=<number>`) in their address. Each file is fetched without credentials and checked again every time it is loaded (it can be replaced in the shop's admin); a file that fails is not used, with a console warning. Shopify's CDN allows this (`access-control-allow-origin: *`, checked on 2026-12-04).
+- **One colour:** `toOneColour` draws every painted part in `currentColor`, so shoppers can choose the colour; otherwise the graphic keeps its own colours.
+- **In designs:** a shop graphic is stored like a built-in one, by its id (`shop-<handle>`). Outside that shop (the workshop, another shop) it is not drawn.
+
 ## Third-party notices
 
 The licences of the shipped libraries (MIT, 0BSD) and fonts (SIL OFL) ask for their notices to go with every copy. Each build (workshop, shop, admin page) puts them together from what it actually ships: the Vite plugin in `scripts/notices.mjs` reads the licence file of every bundled package and the fonts' `OFL-*.txt`, and **Licences** at the end of the side panel shows them (loaded only when opened, about 4 kB compressed). A package without a licence file is listed with the licence its `package.json` names. The graphics library's licensed sources (Lucide icons, ISC; Twemoji, CC BY 4.0, with its credit) are listed too, from `src/graphics/licenses/`.
