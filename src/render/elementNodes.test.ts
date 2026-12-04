@@ -87,6 +87,23 @@ describe('elementNode', () => {
     });
   });
 
+  it.each([
+    ['left', 0],
+    ['center', 0.5],
+    ['right', 1],
+  ] as const)(
+    'letter spacing in pixels from the font size; %s text stays in place (Konva adds the spacing after the last letter too)',
+    (align, shift) => {
+      const title = element('title');
+      if (title.type !== 'text') throw new Error('expected text');
+      const spaced = { ...title, style: { ...title.style, align, letterSpacingEm: 0.25 } };
+      const node = elementNode(spaced, sampleDesign(), PX_PER_MM, () => null);
+      const spacing = 0.25 * pointsToMm(18) * PX_PER_MM;
+      expect(node?.kind === 'text' && node.config.letterSpacing).toBeCloseTo(spacing);
+      expect(node?.kind === 'text' && (node.config.x ?? 0)).toBeCloseTo(shift * spacing);
+    },
+  );
+
   it('describes an image once it is decoded, and nothing before', () => {
     const logo = element('logo');
     const design = sampleDesign();

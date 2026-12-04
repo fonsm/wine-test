@@ -16,10 +16,12 @@ export interface EditorMessages {
   emptyText: string;
   properties: string;
   noSelection: string;
+  fontGroups: { serif: string; 'sans-serif': string; cursive: string };
   fields: {
     text: string;
     font: string;
     fontSize: string;
+    letterSpacing: string;
     color: string;
     align: string;
     bold: string;
@@ -75,6 +77,7 @@ const en: EditorMessages = {
     text: 'Text',
     font: 'Font',
     fontSize: 'Size (pt)',
+    letterSpacing: 'Letter spacing (%)',
     color: 'Colour',
     align: 'Alignment',
     bold: 'Bold',
@@ -109,6 +112,7 @@ const en: EditorMessages = {
     text: 'Collar text',
     background: 'Collar background colour',
   },
+  fontGroups: { serif: 'Serif', 'sans-serif': 'Sans serif', cursive: 'Script and handwriting' },
   licences: 'Licences',
   licencesTitle: 'Third-party software and fonts',
   licencesIntro:
@@ -139,6 +143,7 @@ const de: EditorMessages = {
     text: 'Text',
     font: 'Schriftart',
     fontSize: 'Größe (pt)',
+    letterSpacing: 'Laufweite (%)',
     color: 'Farbe',
     align: 'Ausrichtung',
     bold: 'Fett',
@@ -171,6 +176,11 @@ const de: EditorMessages = {
     hint: 'Ein Band um den Flaschenhals, gedruckt mit Ihrem Etikett. Es übernimmt Text und Farben Ihres Etiketts.',
     text: 'Text des Halsetiketts',
     background: 'Hintergrundfarbe des Halsetiketts',
+  },
+  fontGroups: {
+    serif: 'Serifenschriften',
+    'sans-serif': 'Serifenlose Schriften',
+    cursive: 'Schreib- und Handschriften',
   },
   licences: 'Lizenzen',
   licencesTitle: 'Software und Schriften von Dritten',

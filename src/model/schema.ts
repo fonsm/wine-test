@@ -1,5 +1,5 @@
-// The label design data model and its saved-file format (schema version 2; version 2 added the
-// collar label, see migrate.ts).
+// The label design data model and its saved-file format (schema version 3; version 2 added the
+// collar label, version 3 letter spacing, see migrate.ts).
 //
 // Units and geometry (decided with the project owner, see README.md):
 // - All lengths are millimetres. Pixels are derived only for display and export.
@@ -19,7 +19,11 @@ import {
 import { detectImageType } from '../upload/sniff';
 
 export const DESIGN_FILE_FORMAT = 'dl-school-wine-label';
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
+
+/** Letter spacing range: slightly tighter than normal, up to one letter's height apart. */
+export const MIN_LETTER_SPACING_EM = -0.2;
+export const MAX_LETTER_SPACING_EM = 1;
 
 /** The collar label when the shopper has not switched it on. */
 export const COLLAR_OFF = { enabled: false, text: '', background: '#ffffff' } as const;
@@ -82,6 +86,8 @@ export const textElementSchema = z.strictObject({
     color,
     align: z.enum(['left', 'center', 'right']),
     lineHeight: z.number().gt(0).max(10),
+    /** Extra space after each letter, as a share of the font size (0.1 = 10 %). */
+    letterSpacingEm: z.number().min(MIN_LETTER_SPACING_EM).max(MAX_LETTER_SPACING_EM),
   }),
 });
 

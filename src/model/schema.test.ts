@@ -74,6 +74,23 @@ describe('designSchema', () => {
     expect(parsed.elements.map((element) => element.id)).toEqual(['bg', 'frame', 'title', 'logo']);
   });
 
+  it.each([
+    [-0.2, true],
+    [0, true],
+    [0.35, true],
+    [1, true],
+    [-0.21, false],
+    [1.01, false],
+  ])('letter spacing %s em: accepted %s', (letterSpacingEm, ok) => {
+    const design = sampleDesign();
+    const elements = design.elements.map((element) =>
+      element.type === 'text'
+        ? { ...element, style: { ...element.style, letterSpacingEm } }
+        : element,
+    );
+    expect(designSchema.safeParse({ ...design, elements }).success).toBe(ok);
+  });
+
   it('keeps HTML-like text unchanged as plain data', () => {
     const parsed = designSchema.parse(sampleDesign());
     const title = parsed.elements.find((element) => element.id === 'title');

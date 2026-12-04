@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120
@@ -60,7 +60,8 @@
         "fontStyle": "normal",
         "color": "#c9a43c",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -72,7 +73,7 @@
       "height": 7,
       "rotation": 0,
       "opacity": 1,
-      "text": "Sp\u00e4tlese",
+      "text": "Spätlese",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 12,
@@ -80,7 +81,8 @@
         "fontStyle": "italic",
         "color": "#f2e6c9",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -117,7 +119,8 @@
         "fontStyle": "normal",
         "color": "#f2e6c9",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -129,7 +132,7 @@
       "height": 5,
       "rotation": 0,
       "opacity": 1,
-      "text": "Weingut Sonnenhang \u00b7 Baden",
+      "text": "Weingut Sonnenhang · Baden",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 8,
@@ -137,7 +140,8 @@
         "fontStyle": "normal",
         "color": "#c9a43c",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     }
   ],

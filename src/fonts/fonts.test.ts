@@ -1,15 +1,45 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import licenses from '../../LICENSES.md?raw';
 import { DEFAULT_FONT_FAMILY, FONTS, cssFontFamily, setFontNamePrefix } from './fonts';
+import fontsCss from './fonts.css?raw';
+
+/** Every file in the fonts folder (only the names are used). */
+const fontFiles = import.meta.glob('../assets/fonts/*', { query: '?url', import: 'default' });
 
 describe('fonts', () => {
-  it('offers the four bundled fonts', () => {
-    expect(FONTS.map((font) => font.family)).toEqual([
+  it('offers the bundled fonts, grouped as serif, sans-serif and script', () => {
+    const names = (fallback: string) =>
+      FONTS.filter((font) => font.fallback === fallback).map((font) => font.family);
+    expect(names('serif')).toEqual([
       'Playfair Display',
       'EB Garamond',
-      'Inter',
-      'Great Vibes',
+      'Cormorant Garamond',
+      'Cinzel',
+      'Bodoni Moda',
+      'Fraunces',
     ]);
+    expect(names('sans-serif')).toEqual(['Inter', 'Montserrat', 'Jost', 'Bebas Neue']);
+    expect(names('cursive')).toEqual(['Great Vibes', 'Pinyon Script', 'Pacifico', 'Caveat']);
+    expect(FONTS).toHaveLength(14);
     expect(FONTS.map((font) => font.family)).toContain(DEFAULT_FONT_FAMILY);
+  });
+
+  it('has a licence entry and licence text for every font file (AGENTS.md)', () => {
+    const files = Object.keys(fontFiles).map((path) => path.slice(path.lastIndexOf('/') + 1));
+    for (const file of files.filter((name) => /\.(ttf|woff2)$/.test(name))) {
+      expect(licenses, file).toContain(`\`${file}\``);
+    }
+    for (const font of FONTS) {
+      expect(files, font.family).toContain(`OFL-${font.family.replaceAll(' ', '')}.txt`);
+      expect(licenses, font.family).toMatch(new RegExp(`^\\| ${font.family} +\\|`, 'm'));
+    }
+  });
+
+  it('every font has a regular face in fonts.css, served from the app', () => {
+    for (const font of FONTS) {
+      expect(fontsCss, font.family).toContain(`font-family: '${font.family}';`);
+    }
+    expect(fontsCss).not.toMatch(/url\(['"]?(https?:)?\/\//);
   });
 
   it('builds a quoted CSS font family with a generic fallback', () => {

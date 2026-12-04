@@ -82,6 +82,8 @@ export function elementNode(
   switch (element.type) {
     case 'text': {
       const { style } = element;
+      const fontSize = pointsToMm(style.fontSizePt) * pxPerMm;
+      const letterSpacing = style.letterSpacingEm * fontSize;
       return {
         kind: 'text',
         config: {
@@ -89,13 +91,24 @@ export function elementNode(
           height,
           text: element.text,
           fontFamily: cssFontFamily(style.fontFamily),
-          fontSize: pointsToMm(style.fontSizePt) * pxPerMm,
+          fontSize,
           fontStyle: konvaFontStyle(style.fontStyle, style.fontWeight),
           lineHeight: style.lineHeight,
           align: style.align,
           fill: style.color,
           wrap: 'word',
           listening: false,
+          ...(letterSpacing !== 0 && {
+            letterSpacing,
+            // Konva also adds the spacing after a line's last letter: move centred and
+            // right-aligned lines back by that much, so they stay where they belong.
+            x:
+              style.align === 'center'
+                ? letterSpacing / 2
+                : style.align === 'right'
+                  ? letterSpacing
+                  : 0,
+          }),
         },
       };
     }

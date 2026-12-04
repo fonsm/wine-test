@@ -1,7 +1,14 @@
 import { useId, type Ref } from 'react';
 import { useT } from '../i18n/I18nContext';
-import { FONTS } from '../fonts/fonts';
-import type { DesignElement, TextElement } from '../model/schema';
+import { FONTS, type FontInfo } from '../fonts/fonts';
+
+const FONT_GROUPS: readonly FontInfo['fallback'][] = ['serif', 'sans-serif', 'cursive'];
+import {
+  MAX_LETTER_SPACING_EM,
+  MIN_LETTER_SPACING_EM,
+  type DesignElement,
+  type TextElement,
+} from '../model/schema';
 import { NumberField } from './NumberField';
 import type { ElementPatch, LayerDirection } from './operations';
 
@@ -139,10 +146,14 @@ function TextFields({
             }}
           >
             {!knownFont && <option value={style.fontFamily}>{style.fontFamily}</option>}
-            {FONTS.map((font) => (
-              <option key={font.family} value={font.family}>
-                {font.family}
-              </option>
+            {FONT_GROUPS.map((group) => (
+              <optgroup key={group} label={t(`editor:fontGroups.${group}`)}>
+                {FONTS.filter((font) => font.fallback === group).map((font) => (
+                  <option key={font.family} value={font.family}>
+                    {font.family}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>
@@ -153,6 +164,21 @@ function TextFields({
           min={1}
           onCommit={(fontSizePt) => {
             if (fontSizePt > 0) setStyle({ fontSizePt }, true);
+          }}
+        />
+        <NumberField
+          label={t('editor:fields.letterSpacing')}
+          value={Math.round(style.letterSpacingEm * 100)}
+          step={5}
+          min={MIN_LETTER_SPACING_EM * 100}
+          max={MAX_LETTER_SPACING_EM * 100}
+          onCommit={(percent) => {
+            const letterSpacingEm = percent / 100;
+            if (
+              letterSpacingEm >= MIN_LETTER_SPACING_EM &&
+              letterSpacingEm <= MAX_LETTER_SPACING_EM
+            )
+              setStyle({ letterSpacingEm }, true);
           }}
         />
         <div className="editor-field">

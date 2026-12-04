@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120
@@ -60,7 +60,8 @@
         "fontStyle": "italic",
         "color": "#3a2e24",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -89,7 +90,7 @@
       "height": 14,
       "rotation": 0,
       "opacity": 1,
-      "text": "Sp\u00e4tburgunder",
+      "text": "Spätburgunder",
       "style": {
         "fontFamily": "Playfair Display",
         "fontSizePt": 24,
@@ -97,7 +98,8 @@
         "fontStyle": "normal",
         "color": "#7b1e3a",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -109,7 +111,7 @@
       "height": 7,
       "rotation": 0,
       "opacity": 1,
-      "text": "Rotwein \u00b7 trocken",
+      "text": "Rotwein · trocken",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 12,
@@ -117,7 +119,8 @@
         "fontStyle": "normal",
         "color": "#3a2e24",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -154,7 +157,8 @@
         "fontStyle": "normal",
         "color": "#7b1e3a",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -166,7 +170,7 @@
       "height": 10,
       "rotation": 0,
       "opacity": 1,
-      "text": "Qualit\u00e4tswein \u00b7 Pfalz\n13 % vol \u00b7 0,75 l",
+      "text": "Qualitätswein · Pfalz\n13 % vol · 0,75 l",
       "style": {
         "fontFamily": "EB Garamond",
         "fontSizePt": 8,
@@ -174,7 +178,8 @@
         "fontStyle": "normal",
         "color": "#3a2e24",
         "align": "center",
-        "lineHeight": 1.3
+        "lineHeight": 1.3,
+        "letterSpacingEm": 0
       }
     }
   ],

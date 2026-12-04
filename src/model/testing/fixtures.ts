@@ -62,6 +62,7 @@ export function sampleDesign(): Design {
           color: '#1a1a1aff',
           align: 'center',
           lineHeight: 1.2,
+          letterSpacingEm: 0,
         },
       },
       {

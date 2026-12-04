@@ -9,7 +9,23 @@ export type Migrations = Readonly<Partial<Record<number, (raw: RawDesign) => Raw
 export const MIGRATIONS: Migrations = {
   // Version 2 added the collar label: older designs have it switched off.
   1: (raw) => ({ ...raw, collar: { ...COLLAR_OFF } }),
+  // Version 3 added letter spacing: older texts have none.
+  2: (raw) => ({
+    ...raw,
+    elements: Array.isArray(raw.elements)
+      ? raw.elements.map((element: unknown) => withLetterSpacing(element))
+      : raw.elements,
+  }),
 };
+
+const isRecord = (value: unknown): value is RawDesign =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A text element with letter spacing 0; anything else (also broken data) unchanged. */
+function withLetterSpacing(element: unknown): unknown {
+  if (!isRecord(element) || element.type !== 'text' || !isRecord(element.style)) return element;
+  return { ...element, style: { ...element.style, letterSpacingEm: 0 } };
+}
 
 /** Upgrades raw design data from `fromVersion` to `toVersion`, one step at a time. */
 export function migrateDesign(

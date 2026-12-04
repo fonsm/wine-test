@@ -13,7 +13,7 @@ Everything runs in your browser. There is no backend, no account, no analytics a
 
 ## What it does
 
-1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with four bundled fonts, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
+1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with 14 bundled fonts (serif, sans-serif, script) and letter spacing, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
 2. **Start from a template** (Classic, Elegant, Modern, or empty) and **pick a bottle** (Bordeaux, Burgundy, Champagne, Schlegel, Sparkling).
 3. **Add a collar label** (optional, off by default): a band around the neck with one short text on a background colour. Switched on, it starts with the label's first text and background colour, in the label's font; text and colour can be changed. See "Collar label".
 4. **See it on the bottle** in a live 3D preview, or a flat preview if 3D is not available.
@@ -207,6 +207,7 @@ Built from the fixed decisions in AGENTS.md and the "Done when" of each feature 
 - **Where:** every bottle has a collar position just below the capsule (`collar.heightMm` in its data file); the band covers the capsule's lower edge by 1.5 mm and stands 0.7 mm off the glass.
 - **In the editor:** the section "Collar label" below the label size, a switch that is **off by default** (decided by the project owner on 2026-12-02), so the flow is unchanged for everyone else. Switched on with no text yet, it starts with the label's first text (its first line) and the label's background colour (the topmost unrotated, opaque rectangle covering the whole label, otherwise white); switched off and on again, it keeps what was typed. Its font is the label's first text's; its text colour is that text's colour if readable on the background (WCAG 4.5:1), otherwise black or white. Embedded, the shop decides per Bottle entry whether the collar is offered (`data-collar`, see "Embedding in a shop page").
 - **Design file:** schema version 2 adds `collar { enabled, text, background }`; version 1 files open with the collar off.
+- **Letter spacing** (schema version 3): a text's `style.letterSpacingEm`, extra space after each letter as a share of the font size, from −0.2 to 1 (the editor shows it in per cent, "Letter spacing (%)"). Older files and the shop's stored templates open with 0. Centred and right-aligned lines are moved back by the spacing Konva adds after the last letter.
 - **3D preview:** the band shows the collar's colour and its text centred on the front (the text stays within the front 110° of the neck). The flat fallback preview does not show the collar.
 - **Print (page 2 of the label PDF):** the flat shape is calculated from the bottle (`src/collar/geometry.ts`): on a cylindrical neck (Bordeaux, Burgundy) a **straight strip**, on a cone (Champagne, Sekt, Schlegel) a **curved band**, the cone rolled out flat, so it lies flat without creases. It wraps once around the neck plus a 5 mm overlap at the back. On a curved band the text follows the arc. Print-shop layout: the page is the shape plus bleed, with the **die line** along the cut: a 0.25 mm vector line in the spot colour **`CutContour`** (shown as magenta), set to overprint, which cutting plotters and print workflows recognise as "cut, do not print" (decided by the project owner on 2026-12-02). Printer layout: on A4 with a thin black cut line, to cut by hand. The order upload sends this same PDF, so the collar reaches the shop without any change to the cart or the Flow workflow (decided by the project owner on 2026-12-02; the collar is included in the personalised label's price).
 
@@ -239,6 +240,8 @@ The licences of the shipped libraries (MIT, 0BSD) and fonts (SIL OFL) ask for th
 
 These were decided without confirmed requirements and can be changed:
 
+- **Fonts** (`src/fonts/fonts.ts`): 14 fonts in three groups. The ten added on 2026-12-04 (Cormorant Garamond, Cinzel, Bodoni Moda, Fraunces, Montserrat, Jost, Bebas Neue, Pinyon Script, Pacifico, Caveat) were chosen as popular, freely licensed (SIL OFL) and without a Reserved Font Name. They are **reduced to Latin characters** (Western, Central and Eastern European languages, €, quotes, dashes) and compressed as WOFF2, so the shop bundle stays under Shopify's 10 MB limit for an app extension (now about 8.4 MB). Letters outside that range (for example Greek or Cyrillic) are drawn in a fallback font. Bodoni Moda and Fraunces have one fixed optical size. The conversion is described in LICENSES.md.
+
 - **Label geometry:** 90 × 120 mm (default size), 300 DPI, 3 mm bleed, 3 mm safe margin.
   The values live in one module, `src/print/geometry.ts`.
 - **Label size setting** (decided by the project owner): the editor offers the presets from `LABEL_SIZE_PRESETS` (for now only 90 × 120 mm) and a custom size. Custom sizes are limited to **30–300 mm** per side; design files with a size outside this range are refused. When the size changes, elements keep their size and their position relative to the label centre, and may stick out of a smaller label. Typing a size is one undo step. The low-resolution warning for uploads uses the current label size.
@@ -252,11 +255,11 @@ These were decided without confirmed requirements and can be changed:
   - The error code list from the requirements was extended by **`DIMENSIONS_TOO_LARGE`** for the maximum pixel size.
   - EXIF, GPS and all other metadata are removed by decoding and re-encoding the image on a canvas. The EXIF orientation is applied first, so photos stay upright. **JPEG stays JPEG** (quality 0.95). **PNG and WebP become PNG**, because pdf-lib can only embed PNG and JPEG.
   - Requires `OffscreenCanvas` and `createImageBitmap` (all current browsers; Safari 16.4 or later).
-- **Design files** (`src/model`, schema version 1). The first three points were decided by the project owner:
+- **Design files** (`src/model`, now schema version 3; see the collar label and letter spacing). The first three points were decided by the project owner:
   - All lengths are **millimetres**.
   - `x`/`y` is the **top-left corner of the unrotated element box**, measured from the label's trim corner (bleed lies at negative values). `rotation` is in degrees, clockwise, **around the box centre**, in the range 0 to under 360.
   - Images are stored **once in an `assets` list** as PNG or JPEG data URLs, and image elements refer to them by id. The data URL content must match its declared type (magic bytes).
-  - Every file starts with `"format": "dl-school-wine-label"` and `"schemaVersion": 1`. Files from a newer version are refused. Older versions will be upgraded by `src/model/migrate.ts` (no migrations yet).
+  - Every file starts with `"format": "dl-school-wine-label"` and `"schemaVersion"`. Files from a newer version are refused. Older versions are upgraded step by step by `src/model/migrate.ts`.
   - Unknown fields are refused, so changing the format always needs a new schema version.
   - Elements are stored back to front (later elements are drawn on top).
   - Maximum design file size: **50 MB**. Further limits: 500 elements, 100 images, 5000 characters per text, coordinates within ±1000 mm.
@@ -331,7 +334,7 @@ Things that are known and not done yet, roughly by importance:
 6. **RGB only.** pdf-lib cannot write CMYK or PDF/X. Print shops that require them must convert the file.
 7. **pdf-lib is not maintained** (last release 2022). It works and is widely used; watch for security advisories (`npm run audit` in CI).
 8. **Browsers in automated tests.** Playwright runs Chromium only (on macOS 13 in installed Chrome, because Playwright 1.65 has no Chromium build for it: use `npm run test:e2e:chrome`). Safari and Firefox are checked by hand only.
-9. **Fonts are large TTF files** (0.3–0.9 MB each). WOFF2 or subsets would be smaller, but Playfair Display has a Reserved Font Name under the OFL, so changed versions must be renamed. Needs a decision before changing the files.
+9. **The first four fonts are large TTF files** (0.3–0.9 MB each). The ten added later are small WOFF2 files (15–80 kB, see below). Converting the first four the same way would need a decision: Playfair Display has a Reserved Font Name under the OFL, so a changed version must be renamed.
 10. **The 3D bottle turns by dragging only** (decided by the project owner), so keyboard and screen reader users cannot turn it. The label, the bottle choice and everything else work without it.
 11. **Language buttons and WCAG 2.5.3**: the buttons show "DE"/"EN" and are named "Deutsch (DE)"/"English (EN)" (decided by the project owner); axe's label-in-name rule is skipped for them.
 12. **No tool to add shapes.** Shapes come only from templates (and can then be moved, resized, deleted).
