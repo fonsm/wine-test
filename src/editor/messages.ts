@@ -47,6 +47,12 @@ export interface EditorMessages {
     text: string;
     background: string;
   };
+  licences: string;
+  licencesTitle: string;
+  licencesIntro: string;
+  licencesLoading: string;
+  licencesFailed: string;
+  licencesClose: string;
 }
 
 const en: EditorMessages = {
@@ -103,6 +109,13 @@ const en: EditorMessages = {
     text: 'Collar text',
     background: 'Collar background colour',
   },
+  licences: 'Licences',
+  licencesTitle: 'Third-party software and fonts',
+  licencesIntro:
+    'This app is built with the following open-source software and fonts. Their licences ask for these notices to be shown.',
+  licencesLoading: 'Loading the notices…',
+  licencesFailed: 'The notices could not be loaded. Check the connection and try again.',
+  licencesClose: 'Close',
 };
 
 const de: EditorMessages = {
@@ -159,6 +172,14 @@ const de: EditorMessages = {
     text: 'Text des Halsetiketts',
     background: 'Hintergrundfarbe des Halsetiketts',
   },
+  licences: 'Lizenzen',
+  licencesTitle: 'Software und Schriften von Dritten',
+  licencesIntro:
+    'Diese App ist mit der folgenden Open-Source-Software und diesen Schriften gebaut. Deren Lizenzen verlangen, dass diese Hinweise gezeigt werden.',
+  licencesLoading: 'Die Hinweise werden geladen …',
+  licencesFailed:
+    'Die Hinweise konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+  licencesClose: 'Schließen',
 };
 
 export const editorMessages = { en, de } as const;
