@@ -4,6 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from './fixtures';
 import { createI18n } from '../src/i18n';
+import classicTemplate from '../src/templates/data/templates/classic.json' with { type: 'json' };
 import { serializeDesign } from '../src/model/serialize';
 import { sampleDesign } from '../src/model/testing/fixtures';
 import { DESIGN_INPUT, IMAGE_INPUT, captureDownloads, chooseFile, openLayers } from './helpers';
@@ -34,7 +35,17 @@ async function openShop(
     withoutBottle = false,
     collar = false,
     labelSize = null,
-  }: { withoutBottle?: boolean; collar?: boolean; labelSize?: [number, number] | null } = {},
+    // Like a real shop, the bottle has a template: the Classic one, by its German name.
+    templates = [
+      { id: 'classic', name: de('templates:templateNames.classic'), design: classicTemplate },
+    ],
+  }: {
+    withoutBottle?: boolean;
+    collar?: boolean;
+    labelSize?: [number, number] | null;
+    /** The bottle's label templates, as the block writes them (a JSON list); null for none. */
+    templates?: unknown[] | null;
+  } = {},
 ): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
   await page.route(`${SHOP}/**`, (route) => {
@@ -91,6 +102,19 @@ async function openShop(
         host.setAttribute('data-label-height', String(size[1]));
       });
     }, labelSize);
+  }
+  if (templates) {
+    await page.addInitScript((json) => {
+      document.addEventListener('readystatechange', () => {
+        const host = document.querySelector('[data-wine-label-designer]');
+        if (document.readyState !== 'interactive' || !host) return;
+        const script = document.createElement('script');
+        script.type = 'application/json';
+        script.dataset.templates = '';
+        script.textContent = json;
+        host.append(script);
+      });
+    }, JSON.stringify(templates));
   }
   if (collar) {
     // The product's Bottle entry offers the collar label (its yes/no field).
@@ -213,6 +237,36 @@ test('the popup has no print download: "Save label" makes the PDF for the order'
   await expect(popup(page).getByRole('radio', { name: de('export:layout.printer') })).toHaveCount(
     0,
   );
+});
+
+test("offers the bottle's own label templates from the shop, and the empty label", async ({
+  page,
+}) => {
+  const classic = structuredClone(classicTemplate);
+  await openShop(page, {
+    labelSize: [90, 120],
+    templates: [
+      { id: 'gold-classic', name: 'Gold classic', design: classic },
+      { id: 'broken', name: 'Broken', design: { ...classic, elements: 'nope' } },
+    ],
+  });
+  await openPopup(page);
+  const gallery = popup(page).getByRole('group', { name: de('templates:templates') });
+  await expect(gallery.getByRole('button')).toHaveText([
+    de('templates:templateNames.blank'),
+    'Gold classic',
+  ]);
+  // Its preview is drawn by the designer (the shop sends no picture).
+  const preview = gallery.getByRole('button', { name: 'Gold classic' }).locator('img');
+  await expect(preview).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
+
+  await gallery.getByRole('button', { name: 'Gold classic' }).click();
+  await openLayers(page);
+  await expect(
+    popup(page)
+      .getByRole('list', { name: de('editor:layers') })
+      .getByRole('button', { name: 'Spätburgunder' }),
+  ).toBeVisible();
 });
 
 test('offers the collar label only when the shop switches it on for the bottle', async ({

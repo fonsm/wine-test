@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { maxCollarHeightMm } from '../collar/geometry';
 import { LABEL_HEIGHT_MM, LABEL_WIDTH_MM } from '../print/geometry';
-import { BOTTLES, bottleShape } from '../templates/catalog';
+import { BOTTLES, bottleShape, templateDesign } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
 
 const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred = ['en-US']) =>
@@ -14,6 +14,7 @@ const parse = (input: Partial<Parameters<typeof parseEmbedConfig>[0]>, preferred
       // The shop sends the bottle's label size (its own tests below).
       labelWidth: '90',
       labelHeight: '120',
+      templatesJson: null,
       glassColor: undefined,
       capsuleColor: undefined,
       productJson: null,
@@ -195,6 +196,66 @@ describe("parseEmbedConfig: the label size (the shop's Bottle entry)", () => {
       });
       expect(config.warnings.join('\n')).toContain('label size');
     }
+  });
+});
+
+describe("parseEmbedConfig: the shop's label templates (the Bottle entry's list)", () => {
+  const classic = templateDesign('classic');
+  const shopTemplate = (id: string, name: string, design: unknown = classic) => ({
+    id,
+    name,
+    design,
+  });
+  const parseTemplates = (templates: unknown, size = { labelWidth: '90', labelHeight: '120' }) =>
+    parse({ bottleId: 'champagne-750', ...size, templatesJson: JSON.stringify(templates) });
+
+  it('reads each template with its name, as its own template id', () => {
+    const config = parseTemplates([shopTemplate('gold-classic', 'Gold classic')]);
+    expect(config.templates).toHaveLength(1);
+    const [template] = config.templates;
+    expect(template?.id).toBe('gold-classic');
+    expect(template?.name).toBe('Gold classic');
+    expect(template?.design.templateId).toBe('gold-classic');
+    expect(template?.design.elements).toEqual(classic.elements);
+    expect(config.warnings).toEqual([]);
+  });
+
+  it("fits a template to the bottle's label size", () => {
+    const config = parseTemplates([shopTemplate('wide', 'Wide')], {
+      labelWidth: '100',
+      labelHeight: '80',
+    });
+    expect(config.templates[0]?.design.labelSize).toEqual({ widthMm: 100, heightMm: 80 });
+  });
+
+  it('opens a template saved in the older design format (version 1)', () => {
+    const older: Partial<typeof classic> = structuredClone(classic);
+    delete older.collar;
+    const config = parseTemplates([shopTemplate('old', 'Old', { ...older, schemaVersion: 1 })]);
+    expect(config.templates.map((template) => template.id)).toEqual(['old']);
+  });
+
+  it('skips a broken template and says which, keeping the others', () => {
+    const config = parseTemplates([
+      shopTemplate('good', 'Good'),
+      shopTemplate('broken', 'Broken', { ...classic, elements: 'nope' }),
+      { id: 'no name', design: classic },
+    ]);
+    expect(config.templates.map((template) => template.id)).toEqual(['good']);
+    const warning = config.warnings.join('\n');
+    expect(warning).toContain('broken');
+    expect(config.warnings).toHaveLength(2);
+  });
+
+  it('has none without the list, or with data that is not a list', () => {
+    for (const templatesJson of [null, '', 'null', '[]']) {
+      const config = parse({ bottleId: 'champagne-750', templatesJson });
+      expect(config.templates, String(templatesJson)).toEqual([]);
+      expect(config.warnings, String(templatesJson)).toEqual([]);
+    }
+    const wrong = parse({ bottleId: 'champagne-750', templatesJson: '{' });
+    expect(wrong.templates).toEqual([]);
+    expect(wrong.warnings.join('\n')).toContain('templates');
   });
 });
 

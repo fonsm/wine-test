@@ -1,8 +1,9 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { LabelRenderer, prepareDesign } from '../render/renderLabel';
 import { useT } from '../i18n/I18nContext';
 import type { Design } from '../model/schema';
 import type { BottleShape } from './bottles';
-import { TEMPLATES, activeBottles } from './catalog';
+import { activeBottles, activeTemplates } from './catalog';
 import './gallery.css';
 import { silhouette } from './silhouette';
 import { thumbnailUrl } from './thumbnails';
@@ -22,7 +23,7 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
     <section className="editor-section gallery" aria-labelledby={headingId}>
       <h2 id={headingId}>{t(onPickBottle ? 'templates:title' : 'templates:titleTemplatesOnly')}</h2>
       <div className="gallery-group" role="group" aria-label={t('templates:templates')}>
-        {TEMPLATES.map((template) => (
+        {activeTemplates().map((template) => (
           <button
             key={template.id}
             type="button"
@@ -34,7 +35,8 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
             }}
           >
             <TemplateThumbnail id={template.id} design={template.design} />
-            <span>{t(`templates:templateNames.${template.id}`)}</span>
+            {/* A shop's template carries its own name (plain text from the shop). */}
+            <span>{template.name ?? t(`templates:templateNames.${template.id}`)}</span>
           </button>
         ))}
       </div>
@@ -63,9 +65,33 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
   );
 }
 
-/** The template's pre-rendered picture. Decorative: the button has the name. */
+/** Longer side of a live-drawn preview in pixels (as the pre-rendered thumbnails). */
+const LIVE_THUMBNAIL_PX = 160;
+
+/** A preview drawn from the design, for a shop's template (it has no pre-rendered picture). */
+function useLiveThumbnail(design: Design, needed: boolean): string | null {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!needed) return;
+    let active = true;
+    const renderer = new LabelRenderer();
+    void prepareDesign(design).then(() => {
+      if (!active) return;
+      setSrc(renderer.draw(design, LIVE_THUMBNAIL_PX).toDataURL('image/png'));
+      renderer.dispose();
+    });
+    return () => {
+      active = false;
+    };
+  }, [design, needed]);
+  return src;
+}
+
+/** The template's picture: pre-rendered, or drawn live. Decorative: the button has the name. */
 function TemplateThumbnail({ id, design }: { id: string; design: Design }) {
-  const src = thumbnailUrl(id);
+  const prerendered = thumbnailUrl(id);
+  const live = useLiveThumbnail(design, prerendered === null);
+  const src = prerendered ?? live;
   const { widthMm, heightMm } = design.labelSize;
   return (
     <span
