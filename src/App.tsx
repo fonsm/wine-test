@@ -62,6 +62,7 @@ export function App({
       fixedBottle={embedded}
       collarAllowed={collarAllowed}
       fixedLabelSize={labelSize}
+      printDownload={!embedded}
       preview={<LazyBottlePreview design={editorState.history.present} />}
     />
   );
