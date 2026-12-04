@@ -3,7 +3,7 @@ import { useLiveThumbnail } from './liveThumbnail';
 import { useT } from '../i18n/I18nContext';
 import type { Design } from '../model/schema';
 import type { BottleShape } from './bottles';
-import { activeBottles, activeTemplates } from './catalog';
+import { activeBottles, activeTemplates, type Template } from './catalog';
 import './gallery.css';
 import { silhouette } from './silhouette';
 import { thumbnailUrl } from './thumbnails';
@@ -34,7 +34,7 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
               onApplyTemplate(template.id);
             }}
           >
-            <TemplateThumbnail id={template.id} design={template.design} />
+            <TemplateThumbnail template={template} />
             {/* A shop's template carries its own name (plain text from the shop). */}
             <span>{template.name ?? t(`templates:templateNames.${template.id}`)}</span>
           </button>
@@ -65,9 +65,14 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
   );
 }
 
-/** The template's picture: pre-rendered, or drawn live. Decorative: the button has the name. */
-function TemplateThumbnail({ id, design }: { id: string; design: Design }) {
-  const prerendered = thumbnailUrl(id);
+/**
+ * The template's picture: pre-rendered for the built-in ones, drawn live for a shop's (they carry
+ * their own name; their id may be a built-in one's, the design is the shop's own). Decorative:
+ * the button has the name.
+ */
+function TemplateThumbnail({ template }: { template: Template }) {
+  const { design } = template;
+  const prerendered = template.name === undefined ? thumbnailUrl(template.id) : null;
   const live = useLiveThumbnail(design, prerendered === null);
   const src = prerendered ?? live;
   const { widthMm, heightMm } = design.labelSize;
