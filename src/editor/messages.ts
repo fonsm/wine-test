@@ -54,6 +54,12 @@ export interface EditorMessages {
     text: string;
     background: string;
   };
+  licences: string;
+  licencesTitle: string;
+  licencesIntro: string;
+  licencesLoading: string;
+  licencesFailed: string;
+  licencesClose: string;
 }
 
 const en: EditorMessages = {
@@ -122,6 +128,13 @@ const en: EditorMessages = {
     hint: 'Drag a graphic onto the label, or choose it to place it in the middle.',
   },
   useAsBackground: 'Use as background',
+  licences: 'Licences',
+  licencesTitle: 'Third-party software and fonts',
+  licencesIntro:
+    'This app is built with the following open-source software and fonts. Their licences ask for these notices to be shown.',
+  licencesLoading: 'Loading the notices…',
+  licencesFailed: 'The notices could not be loaded. Check the connection and try again.',
+  licencesClose: 'Close',
 };
 
 const de: EditorMessages = {
@@ -194,6 +207,14 @@ const de: EditorMessages = {
     hint: 'Ziehen Sie eine Grafik auf das Etikett, oder wählen Sie sie, um sie in die Mitte zu setzen.',
   },
   useAsBackground: 'Als Hintergrund verwenden',
+  licences: 'Lizenzen',
+  licencesTitle: 'Software und Schriften von Dritten',
+  licencesIntro:
+    'Diese App ist mit der folgenden Open-Source-Software und diesen Schriften gebaut. Deren Lizenzen verlangen, dass diese Hinweise gezeigt werden.',
+  licencesLoading: 'Die Hinweise werden geladen …',
+  licencesFailed:
+    'Die Hinweise konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+  licencesClose: 'Schließen',
 };
 
 export const editorMessages = { en, de } as const;

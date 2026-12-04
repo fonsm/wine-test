@@ -271,3 +271,11 @@ test('finds a template to add by its name', async ({ page }) => {
   await expect(choices).toHaveCount(1);
   await expect(choices.first()).toContainText('Silver wide');
 });
+
+test('"Licences" in the template editor shows the notices', async ({ page }) => {
+  await openBottle(page, 'Schlegel olive');
+  await page.getByRole('button', { name: `${t('admin:edit')}: Gold classic` }).click();
+  await page.getByRole('button', { name: t('editor:licences') }).click();
+  const notices = page.getByRole('dialog', { name: t('editor:licencesTitle') });
+  await expect(notices.getByTestId('licence-notices')).toHaveText(/^zod \d+\.\d+\.\d+ \(MIT\)$/m);
+});

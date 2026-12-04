@@ -3,7 +3,6 @@ import { DEFAULT_FONT_FAMILY } from '../fonts/fonts';
 import { useT } from '../i18n/I18nContext';
 import type { LabelSize } from '../print/geometry';
 import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
-import { DesignFileControls } from '../model/DesignFileControls';
 import { bottleShape, templateDesign } from '../templates/catalog';
 import { CollarPanel } from './CollarPanel';
 import { GalleryPanel } from '../templates/GalleryPanel';
@@ -28,6 +27,13 @@ const ExportPanel = lazy(() =>
 );
 const LabelSizePanel = lazy(() =>
   import('./LabelSizePanel').then((module) => ({ default: module.LabelSizePanel })),
+);
+// The end of the side panel (design file, licences): loaded right after the editor.
+const DesignFileControls = lazy(() =>
+  import('../model/DesignFileControls').then((module) => ({ default: module.DesignFileControls })),
+);
+const LicencesButton = lazy(() =>
+  import('./LicencesButton').then((module) => ({ default: module.LicencesButton })),
 );
 
 const NUDGE_MM = 1;
@@ -302,18 +308,21 @@ export function Editor({
             <ExportPanel design={design} />
           </Suspense>
         )}
-        <DesignFileControls
-          design={design}
-          onLoad={(loaded) => {
-            // A fixed bottle and label size (the shop's product) stay, whatever the file was made
-            // for.
-            const kept = fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded;
-            dispatch({
-              type: 'load',
-              design: fixedLabelSize ? resizeLabel(kept, fixedLabelSize) : kept,
-            });
-          }}
-        />
+        <Suspense fallback={null}>
+          <DesignFileControls
+            design={design}
+            onLoad={(loaded) => {
+              // A fixed bottle and label size (the shop's product) stay, whatever the file was made
+              // for.
+              const kept = fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded;
+              dispatch({
+                type: 'load',
+                design: fixedLabelSize ? resizeLabel(kept, fixedLabelSize) : kept,
+              });
+            }}
+          />
+          <LicencesButton />
+        </Suspense>
       </div>
     </div>
   );

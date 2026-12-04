@@ -33,6 +33,9 @@ export async function chooseFile(
   mimeType: string,
   source: FileSource,
 ): Promise<number[]> {
+  // Some controls load right after the editor (see Editor.tsx): wait until the field is there,
+  // as a person would.
+  await page.locator(inputSelector).first().waitFor({ state: 'attached' });
   return page.evaluate(
     async ({ inputSelector, name, mimeType, source }) => {
       let bytes: Uint8Array<ArrayBuffer>;

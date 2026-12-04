@@ -632,9 +632,6 @@ async function makeLabel(page: Page) {
   await expect(layers.getByRole('button', { name: de('editor:imageLayer') })).toBeVisible();
 }
 
-// The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the
-// theme's own picker (or "Design label" in the block) opens the designer in a popup; "Save
-// label" attaches the PDF to the theme's product forms. The theme's own button sends it.
 test("a WOFF2 font loads in the shop under the app's own name", async ({ page }) => {
   await openShop(page);
   await openPopup(page);
@@ -672,6 +669,25 @@ test("the graphics gallery works in the popup, with only the app's own files", a
   expect(recorder.sockets).toEqual([]);
 });
 
+test('"Licences" in the popup shows the notices, and closing them keeps the popup open', async ({
+  page,
+}) => {
+  await openShop(page);
+  await openPopup(page);
+  await popup(page)
+    .getByRole('button', { name: de('editor:licences') })
+    .click();
+  const notices = page.getByRole('dialog', { name: de('editor:licencesTitle') });
+  await expect(notices.getByTestId('licence-notices')).toHaveText(/^react \d+\.\d+\.\d+ \(MIT\)$/m);
+  await expect(notices.getByTestId('licence-notices')).toHaveText(/^Playfair Display \(font\)$/m);
+  await page.keyboard.press('Escape');
+  await expect(notices).toBeHidden();
+  await expect(popup(page)).toBeVisible();
+});
+
+// The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the
+// theme's own picker (or "Design label" in the block) opens the designer in a popup; "Save
+// label" attaches the PDF to the theme's product forms. The theme's own button sends it.
 test.describe('personalised label in a popup', () => {
   const themeAdd = (page: Page) => page.locator('#product-form-main button');
   const price = (page: Page) => page.locator('[data-theme-price]');
