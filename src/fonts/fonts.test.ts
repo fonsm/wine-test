@@ -35,6 +35,14 @@ describe('fonts', () => {
     }
   });
 
+  it('ships every font as small WOFF2, except Playfair Display (Reserved Font Name: unchanged)', () => {
+    const files = [...fontsCss.matchAll(/url\('[^']*\/([^'/]+)'\)/g)].map((match) => match[1]);
+    expect(files.filter((file) => file?.endsWith('.ttf'))).toEqual([
+      'PlayfairDisplay-Variable.ttf',
+      'PlayfairDisplay-Italic-Variable.ttf',
+    ]);
+  });
+
   it('every font has a regular face in fonts.css, served from the app', () => {
     for (const font of FONTS) {
       expect(fontsCss, font.family).toContain(`font-family: '${font.family}';`);

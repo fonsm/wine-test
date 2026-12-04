@@ -237,7 +237,7 @@ The property name `Label PDF` is the same in every language, because the shop's 
 
 These were decided without confirmed requirements and can be changed:
 
-- **Fonts** (`src/fonts/fonts.ts`): 14 fonts in three groups. The ten added on 2026-12-04 (Cormorant Garamond, Cinzel, Bodoni Moda, Fraunces, Montserrat, Jost, Bebas Neue, Pinyon Script, Pacifico, Caveat) were chosen as popular, freely licensed (SIL OFL) and without a Reserved Font Name. They are **reduced to Latin characters** (Western, Central and Eastern European languages, €, quotes, dashes) and compressed as WOFF2, so the shop bundle stays under Shopify's 10 MB limit for an app extension (now about 8.4 MB). Letters outside that range (for example Greek or Cyrillic) are drawn in a fallback font. Bodoni Moda and Fraunces have one fixed optical size. The conversion is described in LICENSES.md.
+- **Fonts** (`src/fonts/fonts.ts`): 14 fonts in three groups, all but Playfair Display reduced to Latin characters as WOFF2 (EB Garamond, Inter and Great Vibes converted on 2026-12-04, saving about 4 MB). The ten added on 2026-12-04 (Cormorant Garamond, Cinzel, Bodoni Moda, Fraunces, Montserrat, Jost, Bebas Neue, Pinyon Script, Pacifico, Caveat) were chosen as popular, freely licensed (SIL OFL) and without a Reserved Font Name. They are **reduced to Latin characters** (Western, Central and Eastern European languages, €, quotes, dashes) and compressed as WOFF2, so the shop bundle stays under Shopify's 10 MB limit for an app extension (now about 8.4 MB). Letters outside that range (for example Greek or Cyrillic) are drawn in a fallback font. Bodoni Moda and Fraunces have one fixed optical size. The conversion is described in LICENSES.md.
 
 - **Label geometry:** 90 × 120 mm (default size), 300 DPI, 3 mm bleed, 3 mm safe margin.
   The values live in one module, `src/print/geometry.ts`.
@@ -332,7 +332,7 @@ Things that are known and not done yet, roughly by importance:
 7. **RGB only.** pdf-lib cannot write CMYK or PDF/X. Print shops that require them must convert the file.
 8. **pdf-lib is not maintained** (last release 2022). It works and is widely used; watch for security advisories (`npm run audit` in CI).
 9. **Browsers in automated tests.** Playwright runs Chromium only (on macOS 13 in installed Chrome, because Playwright 1.65 has no Chromium build for it: use `npm run test:e2e:chrome`). Safari and Firefox are checked by hand only.
-10. **The first four fonts are large TTF files** (0.3–0.9 MB each). The ten added later are small WOFF2 files (15–80 kB, see below). Converting the first four the same way would need a decision: Playfair Display has a Reserved Font Name under the OFL, so a changed version must be renamed.
+10. **Playfair Display is a large TTF file** (two files, about 0.3 MB each). All other fonts are small WOFF2 files (15–130 kB). Playfair Display has a Reserved Font Name under the OFL, so a converted version would have to be renamed; it stays unchanged.
 11. **The 3D bottle turns by dragging only** (decided by the project owner), so keyboard and screen reader users cannot turn it. The label, the bottle choice and everything else work without it.
 12. **Language buttons and WCAG 2.5.3**: the buttons show "DE"/"EN" and are named "Deutsch (DE)"/"English (EN)" (decided by the project owner); axe's label-in-name rule is skipped for them.
 13. **No tool to add shapes.** Shapes come only from templates (and can then be moved, resized, deleted).
