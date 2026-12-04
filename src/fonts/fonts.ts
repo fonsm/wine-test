@@ -10,8 +10,18 @@ export interface FontInfo {
 export const FONTS: readonly FontInfo[] = [
   { family: 'Playfair Display', fallback: 'serif' },
   { family: 'EB Garamond', fallback: 'serif' },
+  { family: 'Cormorant Garamond', fallback: 'serif' },
+  { family: 'Cinzel', fallback: 'serif' },
+  { family: 'Bodoni Moda', fallback: 'serif' },
+  { family: 'Fraunces', fallback: 'serif' },
   { family: 'Inter', fallback: 'sans-serif' },
+  { family: 'Montserrat', fallback: 'sans-serif' },
+  { family: 'Jost', fallback: 'sans-serif' },
+  { family: 'Bebas Neue', fallback: 'sans-serif' },
   { family: 'Great Vibes', fallback: 'cursive' },
+  { family: 'Pinyon Script', fallback: 'cursive' },
+  { family: 'Pacifico', fallback: 'cursive' },
+  { family: 'Caveat', fallback: 'cursive' },
 ];
 
 export const DEFAULT_FONT_FAMILY = 'Playfair Display';

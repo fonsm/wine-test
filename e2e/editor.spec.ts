@@ -254,3 +254,25 @@ test('letter spacing widens a text on the label, and undo takes it back', async 
   await page.getByRole('button', { name: t('editor:undo') }).click();
   await expect(field(page, 'letterSpacing')).toHaveValue('0');
 });
+
+test('every font in the font list loads and draws (no fallback font)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: t('editor:addText') }).click();
+  const families = await field(page, 'font')
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(families.length).toBeGreaterThanOrEqual(14);
+  for (const family of families) {
+    await field(page, 'font').selectOption(family);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (name) => (await document.fonts.load(`32px "${name}"`, 'Aä€')).length,
+          family,
+        ),
+      )
+      .toBeGreaterThan(0);
+  }
+  // Grouped, so the list stays easy to scan.
+  await expect(field(page, 'font').locator('optgroup')).toHaveCount(3);
+});

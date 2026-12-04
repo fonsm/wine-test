@@ -13,7 +13,7 @@ Everything runs in your browser. There is no backend, no account, no analytics a
 
 ## What it does
 
-1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with four bundled fonts, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
+1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with 14 bundled fonts (serif, sans-serif, script) and letter spacing, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
 2. **Start from a template** (Classic, Elegant, Modern, or empty) and **pick a bottle** (Bordeaux, Burgundy, Champagne, Schlegel, Sparkling).
 3. **Add a collar label** (optional, off by default): a band around the neck with one short text on a background colour. Switched on, it starts with the label's first text and background colour, in the label's font; text and colour can be changed. See "Collar label".
 4. **See it on the bottle** in a live 3D preview, or a flat preview if 3D is not available.
@@ -236,6 +236,8 @@ The property name `Label PDF` is the same in every language, because the shop's 
 
 These were decided without confirmed requirements and can be changed:
 
+- **Fonts** (`src/fonts/fonts.ts`): 14 fonts in three groups. The ten added on 2026-12-04 (Cormorant Garamond, Cinzel, Bodoni Moda, Fraunces, Montserrat, Jost, Bebas Neue, Pinyon Script, Pacifico, Caveat) were chosen as popular, freely licensed (SIL OFL) and without a Reserved Font Name. They are **reduced to Latin characters** (Western, Central and Eastern European languages, €, quotes, dashes) and compressed as WOFF2, so the shop bundle stays under Shopify's 10 MB limit for an app extension (now about 8.4 MB). Letters outside that range (for example Greek or Cyrillic) are drawn in a fallback font. Bodoni Moda and Fraunces have one fixed optical size. The conversion is described in LICENSES.md.
+
 - **Label geometry:** 90 × 120 mm (default size), 300 DPI, 3 mm bleed, 3 mm safe margin.
   The values live in one module, `src/print/geometry.ts`.
 - **Label size setting** (decided by the project owner): the editor offers the presets from `LABEL_SIZE_PRESETS` (for now only 90 × 120 mm) and a custom size. Custom sizes are limited to **30–300 mm** per side; design files with a size outside this range are refused. When the size changes, elements keep their size and their position relative to the label centre, and may stick out of a smaller label. Typing a size is one undo step. The low-resolution warning for uploads uses the current label size.
@@ -329,7 +331,7 @@ Things that are known and not done yet, roughly by importance:
 7. **RGB only.** pdf-lib cannot write CMYK or PDF/X. Print shops that require them must convert the file.
 8. **pdf-lib is not maintained** (last release 2022). It works and is widely used; watch for security advisories (`npm run audit` in CI).
 9. **Browsers in automated tests.** Playwright runs Chromium only (on macOS 13 in installed Chrome, because Playwright 1.65 has no Chromium build for it: use `npm run test:e2e:chrome`). Safari and Firefox are checked by hand only.
-10. **Fonts are large TTF files** (0.3–0.9 MB each). WOFF2 or subsets would be smaller, but Playfair Display has a Reserved Font Name under the OFL, so changed versions must be renamed. Needs a decision before changing the files.
+10. **The first four fonts are large TTF files** (0.3–0.9 MB each). The ten added later are small WOFF2 files (15–80 kB, see below). Converting the first four the same way would need a decision: Playfair Display has a Reserved Font Name under the OFL, so a changed version must be renamed.
 11. **The 3D bottle turns by dragging only** (decided by the project owner), so keyboard and screen reader users cannot turn it. The label, the bottle choice and everything else work without it.
 12. **Language buttons and WCAG 2.5.3**: the buttons show "DE"/"EN" and are named "Deutsch (DE)"/"English (EN)" (decided by the project owner); axe's label-in-name rule is skipped for them.
 13. **No tool to add shapes.** Shapes come only from templates (and can then be moved, resized, deleted).

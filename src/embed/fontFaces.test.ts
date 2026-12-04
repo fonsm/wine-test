@@ -32,6 +32,9 @@ describe('font faces for the embedded app', () => {
     }
     const data = await faces[0]?.load();
     expect(data).toMatch(/^data:font\/ttf;base64,AAEAAA/);
+    // The newer fonts are WOFF2 (signature "wOF2").
+    const cinzel = await faces.find((face) => face.family === 'Cinzel')?.load();
+    expect(cinzel).toMatch(/^data:font\/woff2;base64,d09GMg/);
   });
 
   it('picks the faces a font shorthand needs: family and style', () => {

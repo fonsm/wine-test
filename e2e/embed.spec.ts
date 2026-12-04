@@ -635,6 +635,23 @@ async function makeLabel(page: Page) {
 // The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the
 // theme's own picker (or "Design label" in the block) opens the designer in a popup; "Save
 // label" attaches the PDF to the theme's product forms. The theme's own button sends it.
+test("a WOFF2 font loads in the shop under the app's own name", async ({ page }) => {
+  await openShop(page);
+  await openPopup(page);
+  await popup(page)
+    .getByRole('button', { name: de('editor:addText') })
+    .click();
+  await popup(page).getByLabel(de('editor:fields.font'), { exact: true }).selectOption('Fraunces');
+  // Added under the app's own name and loaded; never under the plain name, which a theme may
+  // use for a font of its own. (Chrome reports family names in quotes.)
+  const faces = () =>
+    page.evaluate(() =>
+      [...document.fonts].map((face) => [face.family.replace(/^"|"$/g, ''), face.status]),
+    );
+  await expect.poll(faces).toContainEqual(['WLD Fraunces', 'loaded']);
+  expect((await faces()).map(([family]) => family)).not.toContain('Fraunces');
+});
+
 test.describe('personalised label in a popup', () => {
   const themeAdd = (page: Page) => page.locator('#product-form-main button');
   const price = (page: Page) => page.locator('[data-theme-price]');

@@ -16,6 +16,7 @@ export interface EditorMessages {
   emptyText: string;
   properties: string;
   noSelection: string;
+  fontGroups: { serif: string; 'sans-serif': string; cursive: string };
   fields: {
     text: string;
     font: string;
@@ -105,6 +106,7 @@ const en: EditorMessages = {
     text: 'Collar text',
     background: 'Collar background colour',
   },
+  fontGroups: { serif: 'Serif', 'sans-serif': 'Sans serif', cursive: 'Script and handwriting' },
 };
 
 const de: EditorMessages = {
@@ -161,6 +163,11 @@ const de: EditorMessages = {
     hint: 'Ein Band um den Flaschenhals, gedruckt mit Ihrem Etikett. Es übernimmt Text und Farben Ihres Etiketts.',
     text: 'Text des Halsetiketts',
     background: 'Hintergrundfarbe des Halsetiketts',
+  },
+  fontGroups: {
+    serif: 'Serifenschriften',
+    'sans-serif': 'Serifenlose Schriften',
+    cursive: 'Schreib- und Handschriften',
   },
 };
 

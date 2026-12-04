@@ -39,7 +39,7 @@ export function parseFontFaces(css: string): ParsedFontFace[] {
 }
 
 /** Each font file as a lazily loaded script that returns the font as a data: URL. */
-const FONT_DATA = import.meta.glob<string>('../assets/fonts/*.ttf', {
+const FONT_DATA = import.meta.glob<string>('../assets/fonts/*.{ttf,woff2}', {
   query: '?inline',
   import: 'default',
 });
