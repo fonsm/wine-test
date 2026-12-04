@@ -2,6 +2,7 @@
 // the built admin page (dist-admin, served here at a stand-in address), with a stand-in for
 // Shopify's App Bridge that answers the Admin API like a shop would.
 import { expect, test, type Page } from './fixtures';
+import { chooseFile } from './helpers';
 import { adminMessages } from '../src/admin/messages';
 import { addMessages, createI18n } from '../src/i18n';
 import classicTemplate from '../src/templates/data/templates/classic.json' with { type: 'json' };
@@ -18,7 +19,20 @@ const TYPES: Record<string, string> = {
 };
 
 /** What the stand-in shop answers; templates by id. Saves are recorded in window.shopCalls. */
-type Answers = { definitions: unknown; bottles: unknown; templates?: Record<string, unknown> };
+type Answers = {
+  definitions: unknown;
+  bottles: unknown;
+  templates?: Record<string, unknown>;
+  /** The shop's Graphic entries (AGENTS.md, "Shop graphics"). */
+  graphics?: unknown[];
+};
+
+/** Shopify's upload target for staged uploads (a stand-in records what is sent). */
+const UPLOAD_TARGET = 'https://shopify-staged-uploads.storage.googleapis.com/tmp/1';
+/** The shop's files on Shopify's CDN. */
+const SHOP_FILES = 'https://cdn.shopify.com/s/files/1/0001';
+const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" viewBox="0 0 20 10"><path fill="#123456" d="M0 0H20V10z"/></svg>';
 
 async function openAdmin(page: Page, answers: Answers | null) {
   const requests: string[] = [];
@@ -32,45 +46,83 @@ async function openAdmin(page: Page, answers: Answers | null) {
       contentType: TYPES[file.split('.').pop() ?? ''] ?? 'application/octet-stream',
     });
   });
+  await page.route(`${UPLOAD_TARGET}**`, (route) =>
+    route.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*' }, body: '' }),
+  );
+  await page.route(`${SHOP_FILES}/**`, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: LOGO_SVG,
+    }),
+  );
   // App Bridge is Shopify's; here a stand-in that only marks itself as loaded.
   await page.route(APP_BRIDGE, (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'window.shopify = { loaded: true };' }),
   );
   // Inside the Shopify admin, App Bridge answers "shopify:" URLs; here the stand-in shop does.
-  await page.addInitScript((shop) => {
-    const real = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (!url.startsWith('shopify:')) return real(input, init);
-      if (!shop) throw new TypeError('URL scheme "shopify" is not supported.');
-      const body = typeof init?.body === 'string' ? init.body : '{}';
-      const { query, variables } = JSON.parse(body) as {
-        query: string;
-        variables: Record<string, unknown>;
+  await page.addInitScript(
+    ({ shop, upload, files }) => {
+      const real = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (!url.startsWith('shopify:')) return real(input, init);
+        if (!shop) throw new TypeError('URL scheme "shopify" is not supported.');
+        const body = typeof init?.body === 'string' ? init.body : '{}';
+        const { query, variables } = JSON.parse(body) as {
+          query: string;
+          variables: Record<string, unknown>;
+        };
+        const calls = ((window as unknown as { shopCalls?: unknown[] }).shopCalls ??= []);
+        let data: unknown;
+        if (query.includes('metaobjectDefinitions')) data = shop.definitions;
+        else if (query.includes('metaobjects(type') && variables.type === 'graphic') {
+          data = { metaobjects: { nodes: shop.graphics ?? [] } };
+        } else if (query.includes('stagedUploadsCreate')) {
+          calls.push({ staged: variables });
+          data = {
+            stagedUploadsCreate: {
+              stagedTargets: [
+                {
+                  url: upload,
+                  resourceUrl: `${upload}/divider.svg`,
+                  parameters: [{ name: 'key', value: 'tmp/1/divider.svg' }],
+                },
+              ],
+              userErrors: [],
+            },
+          };
+        } else if (query.includes('fileCreate')) {
+          calls.push({ file: variables });
+          data = { fileCreate: { files: [{ id: 'gid://shopify/GenericFile/7' }], userErrors: [] } };
+        } else if (query.includes('node(id')) {
+          data = { node: { fileStatus: 'READY', url: `${files}/divider.svg?v=9` } };
+        } else if (query.includes('metaobjects(type') && variables.type === 'label_template') {
+          data = { metaobjects: { nodes: Object.values(shop.templates ?? {}) } };
+        } else if (query.includes('metaobjects(type')) data = shop.bottles;
+        else if (query.includes('nodes(ids')) {
+          const ids = variables.ids as string[];
+          data = { nodes: ids.map((id) => shop.templates?.[id] ?? null) };
+        } else if (query.includes('metaobjectCreate')) {
+          calls.push({ create: variables });
+          data = {
+            metaobjectCreate: {
+              metaobject: { id: 'gid://shopify/Metaobject/new', handle: 'new' },
+              userErrors: [],
+            },
+          };
+        } else if (query.includes('metaobjectUpdate')) {
+          calls.push({ update: variables });
+          data = {
+            metaobjectUpdate: { metaobject: { id: variables.id as string }, userErrors: [] },
+          };
+        }
+        return new Response(JSON.stringify({ data }), { status: 200 });
       };
-      const calls = ((window as unknown as { shopCalls?: unknown[] }).shopCalls ??= []);
-      let data: unknown;
-      if (query.includes('metaobjectDefinitions')) data = shop.definitions;
-      else if (query.includes('metaobjects(type') && variables.type === 'label_template') {
-        data = { metaobjects: { nodes: Object.values(shop.templates ?? {}) } };
-      } else if (query.includes('metaobjects(type')) data = shop.bottles;
-      else if (query.includes('nodes(ids')) {
-        const ids = variables.ids as string[];
-        data = { nodes: ids.map((id) => shop.templates?.[id] ?? null) };
-      } else if (query.includes('metaobjectCreate')) {
-        calls.push({ create: variables });
-        data = {
-          metaobjectCreate: { metaobject: { id: 'gid://shopify/Metaobject/new' }, userErrors: [] },
-        };
-      } else if (query.includes('metaobjectUpdate')) {
-        calls.push({ update: variables });
-        data = {
-          metaobjectUpdate: { metaobject: { id: variables.id as string }, userErrors: [] },
-        };
-      }
-      return new Response(JSON.stringify({ data }), { status: 200 });
-    };
-  }, answers);
+    },
+    { shop: answers, upload: UPLOAD_TARGET, files: SHOP_FILES },
+  );
   await page.goto(`${ADMIN}/`);
   return requests;
 }
@@ -278,4 +330,94 @@ test('"Licences" in the template editor shows the notices', async ({ page }) => 
   await page.getByRole('button', { name: t('editor:licences') }).click();
   const notices = page.getByRole('dialog', { name: t('editor:licencesTitle') });
   await expect(notices.getByTestId('licence-notices')).toHaveText(/^zod \d+\.\d+\.\d+ \(MIT\)$/m);
+});
+
+const withGraphics: Answers = {
+  ...shop,
+  definitions: {
+    metaobjectDefinitions: {
+      nodes: [
+        { type: 'bottle', name: 'Bottle' },
+        { type: 'label_template', name: 'Label template' },
+        { type: 'graphic', name: 'Graphic' },
+      ],
+    },
+  },
+  graphics: [
+    {
+      id: 'gid://shopify/Metaobject/40',
+      handle: 'logo',
+      fields: [
+        { key: 'name', value: 'Our logo', reference: null },
+        {
+          key: 'file',
+          value: 'gid://shopify/GenericFile/5',
+          reference: { url: `${SHOP_FILES}/logo.svg?v=1` },
+        },
+        { key: 'one_colour', value: 'true', reference: null },
+      ],
+    },
+  ],
+};
+
+const SVG_INPUT = 'input[type="file"][accept=".svg,image/svg+xml"]';
+const graphicsList = (page: Page) => page.getByRole('list', { name: t('admin:graphics') });
+
+async function openGraphics(page: Page, answers: Answers) {
+  await openAdmin(page, answers);
+  await page.getByRole('button', { name: t('admin:manageGraphics') }).click();
+}
+
+test("lists the shop's graphics and uploads a new one through Shopify", async ({ page }) => {
+  await openGraphics(page, withGraphics);
+  const logo = graphicsList(page).getByRole('listitem').filter({ hasText: 'Our logo' });
+  await expect(logo.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+
+  await chooseFile(page, SVG_INPUT, 'divider.svg', 'image/svg+xml', {
+    text: '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 2"><path d="M0 1H20" stroke="#000"/></svg>',
+  });
+  await page.getByLabel(t('admin:graphicName'), { exact: true }).fill('Divider');
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith(UPLOAD_TARGET)) uploads.push(request.method());
+  });
+  await page.getByRole('button', { name: t('admin:upload') }).click();
+  await expect(page.getByRole('status')).toHaveText(t('admin:uploaded', { name: 'Divider' }));
+  expect(uploads).toEqual(['POST']);
+  const calls = await shopCalls(page);
+  expect(calls.map((call) => Object.keys(call)[0])).toEqual(['staged', 'file', 'create']);
+  expect(JSON.stringify(calls[2])).toContain('"type":"graphic"');
+  await expect(graphicsList(page).getByRole('listitem')).toHaveCount(2);
+});
+
+test('refuses a file that is not a plain drawing, before anything is uploaded', async ({
+  page,
+}) => {
+  await openGraphics(page, withGraphics);
+  await chooseFile(page, SVG_INPUT, 'bad.svg', 'image/svg+xml', {
+    text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script>alert(1)</script></svg>',
+  });
+  await page.getByRole('button', { name: t('admin:upload') }).click();
+  await expect(page.getByRole('alert')).toContainText('<script>');
+  expect(await shopCalls(page)).toEqual([]);
+});
+
+test("the template editor offers the shop's graphics first", async ({ page }) => {
+  await openAdmin(page, withGraphics);
+  await page.getByRole('button', { name: /Schlegel olive/ }).click();
+  await page.getByRole('button', { name: `${t('admin:edit')}: Gold classic` }).click();
+  const gallery = page.getByRole('region', { name: t('editor:graphics.title') });
+  await expect(gallery.getByLabel(t('editor:graphics.category'), { exact: true })).toHaveValue(
+    'shop',
+  );
+  await expect(gallery.getByRole('button', { name: 'Our logo', exact: true })).toBeVisible();
+});
+
+test('a shop without the Graphic definition: says what to create, the bottles still work', async ({
+  page,
+}) => {
+  await openGraphics(page, shop);
+  await expect(page.getByText(t('admin:graphicsMissing'))).toBeVisible();
+  await page.getByRole('button', { name: t('admin:back') }).click();
+  await expect(page.getByRole('list', { name: t('admin:bottles') })).toBeVisible();
 });

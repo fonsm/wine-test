@@ -20,7 +20,7 @@ Fixed decisions and working rules for this repository. Every contributor, human 
 - **Shop graphics** (decided by the project owner, 2026-12-04): each shop can have its own label graphics (SVG drawings), stored as "Graphic" metaobject entries with the file in the shop's Files. Three exceptions, only for these files:
   1. **SVG upload by the shop owner**, only in the admin page (never by shoppers). Every file is checked before it is uploaded: plain shapes only, no scripts, text, embedded images, links, styles or event attributes (`src/graphics/check.ts`).
   2. **The admin page uploads** these files through Shopify's staged upload (`stagedUploadsCreate`, `fileCreate`): the file goes to Shopify's upload target (Google Cloud Storage, as Shopify's upload service) and then into the shop's Files. The app asks for the `write_files` scope for this.
-  3. **The storefront loads the shop's own graphic files** from Shopify's CDN (`cdn.shopify.com`) or the shop's domain: only `GET` requests, without credentials, never carrying user data. Each file is checked again when it is loaded (it can be replaced in the shop's admin) and refused if it breaks the rules; graphics are only ever drawn as images.
+  3. **The storefront and the admin page load the shop's own graphic files** from Shopify's CDN (`cdn.shopify.com`) or the shop's domain: only `GET` requests, without credentials, never carrying user data. Each file is checked again when it is loaded (it can be replaced in the shop's admin) and refused if it breaks the rules; graphics are only ever drawn as images.
 
 ## Tech stack
 
