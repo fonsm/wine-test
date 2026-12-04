@@ -320,3 +320,22 @@ describe('planCollarExport (page 2: the collar label)', () => {
     expect(plan.pattern.kind).toBe('strip');
   });
 });
+
+describe('planLabelExport: graphics', () => {
+  it('draws a graphic as a sharp picture, like text (600 dpi)', () => {
+    const graphic = {
+      id: 'g',
+      type: 'graphic',
+      x: 10,
+      y: 10,
+      width: 25.4,
+      height: 12.7,
+      rotation: 0,
+      opacity: 1,
+      graphicId: 'grapes',
+      style: { color: '#000000', fit: 'contain' },
+    } as DesignElement;
+    const plan = planLabelExport(design([graphic]), { layout: 'shop', bleed: true }, noImages);
+    expect(plan.items[0]).toMatchObject({ kind: 'graphic', pixelWidth: 600, pixelHeight: 300 });
+  });
+});

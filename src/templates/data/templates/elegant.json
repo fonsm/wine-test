@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120

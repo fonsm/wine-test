@@ -33,6 +33,8 @@ export function layerName(t: TFunction, element: DesignElement): string {
       return t('editor:imageLayer');
     case 'shape':
       return t('editor:shapeLayer');
+    case 'graphic':
+      return t(`graphics:names.${element.graphicId}`, { defaultValue: t('editor:graphicLayer') });
   }
 }
 

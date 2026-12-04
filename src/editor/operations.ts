@@ -1,7 +1,14 @@
 // Pure design operations. Every function returns a new design (or the same object when nothing
 // changed) and never mutates its input. Results always pass the design schema.
-import { elementSchema, type Design, type DesignElement, type TextElement } from '../model/schema';
-import { isValidLabelSize, type LabelSize } from '../print/geometry';
+import type { GraphicInfo } from '../graphics/library';
+import {
+  elementSchema,
+  type Design,
+  type DesignElement,
+  type GraphicElement,
+  type TextElement,
+} from '../model/schema';
+import { BLEED_MM, SAFE_MARGIN_MM, isValidLabelSize, type LabelSize } from '../print/geometry';
 import { clamp, round2 } from '../util/numbers';
 
 /** New images are fitted into this fraction of the label (trim box), keeping their aspect ratio. */
@@ -38,6 +45,8 @@ export interface ElementPatch {
   text?: string;
   /** Text elements only. */
   style?: Partial<TextElement['style']>;
+  /** Graphic elements only. */
+  graphicStyle?: Partial<GraphicElement['style']>;
 }
 
 export function normalizeRotation(degrees: number): number {
@@ -136,11 +145,103 @@ export function updateElement(design: Design, id: string, patch: ElementPatch): 
       style: { ...next.style, ...patch.style },
     };
   }
+  if (next.type === 'graphic' && patch.graphicStyle) {
+    next = { ...next, style: { ...next.style, ...patch.graphicStyle } };
+  }
 
   if (!elementSchema.safeParse(next).success) return design;
   const elements = design.elements.slice();
   elements[index] = next;
   return { ...design, elements };
+}
+
+/** Share of the label width a new graphic object takes. */
+export const NEW_GRAPHIC_WIDTH_FRACTION = 0.4;
+
+/** The label with bleed, as an element box. */
+function bleedBox(design: Design) {
+  const { widthMm, heightMm } = design.labelSize;
+  return {
+    x: -BLEED_MM,
+    y: -BLEED_MM,
+    width: widthMm + 2 * BLEED_MM,
+    height: heightMm + 2 * BLEED_MM,
+  };
+}
+
+/**
+ * Adds a graphic from the library: an object in the middle of the label (or centred on `at`,
+ * where it was dropped), a frame inside the safe margin, or a background over the whole label
+ * with bleed, behind everything. `aspect` is the graphic's width / height.
+ */
+export function addGraphicElement(
+  design: Design,
+  options: {
+    elementId: string;
+    graphic: GraphicInfo;
+    aspect: number;
+    at?: { x: number; y: number };
+  },
+): Design {
+  const { widthMm, heightMm } = design.labelSize;
+  const { graphic } = options;
+  let box: { x: number; y: number; width: number; height: number };
+  if (graphic.placement === 'background') {
+    box = bleedBox(design);
+  } else if (graphic.placement === 'frame') {
+    box = {
+      x: SAFE_MARGIN_MM,
+      y: SAFE_MARGIN_MM,
+      width: widthMm - 2 * SAFE_MARGIN_MM,
+      height: heightMm - 2 * SAFE_MARGIN_MM,
+    };
+  } else {
+    const aspect = options.aspect > 0 ? options.aspect : 1;
+    let width = widthMm * NEW_GRAPHIC_WIDTH_FRACTION;
+    let height = width / aspect;
+    if (height > heightMm * NEW_IMAGE_MAX_FRACTION) {
+      height = heightMm * NEW_IMAGE_MAX_FRACTION;
+      width = height * aspect;
+    }
+    const centre = options.at ?? { x: widthMm / 2, y: heightMm / 2 };
+    box = {
+      x: clamp(centre.x - width / 2, 0, Math.max(0, widthMm - width)),
+      y: clamp(centre.y - height / 2, 0, Math.max(0, heightMm - height)),
+      width,
+      height,
+    };
+  }
+  const element: DesignElement = {
+    id: options.elementId,
+    type: 'graphic',
+    x: round2(box.x),
+    y: round2(box.y),
+    width: Math.max(MIN_ELEMENT_SIZE_MM, round2(box.width)),
+    height: Math.max(MIN_ELEMENT_SIZE_MM, round2(box.height)),
+    rotation: 0,
+    opacity: 1,
+    graphicId: graphic.id,
+    style: {
+      color: graphic.colors === 'one' ? (graphic.defaultColor ?? '#000000') : null,
+      fit: graphic.placement === 'object' ? 'contain' : 'stretch',
+    },
+  };
+  const elements =
+    graphic.placement === 'background'
+      ? [element, ...design.elements]
+      : [...design.elements, element];
+  return { ...design, elements };
+}
+
+/** "Use as background": over the whole label with bleed, straight, behind everything. */
+export function makeBackground(design: Design, id: string): Design {
+  const current = design.elements.find((element) => element.id === id);
+  if (!current) return design;
+  let element: DesignElement = { ...current, ...bleedBox(design), rotation: 0 };
+  if (element.type === 'graphic')
+    element = { ...element, style: { ...element.style, fit: 'stretch' } };
+  if (element.type === 'image') element = { ...element, style: { ...element.style, fit: 'cover' } };
+  return { ...design, elements: [element, ...design.elements.filter((each) => each.id !== id)] };
 }
 
 export function deleteElement(design: Design, id: string): Design {

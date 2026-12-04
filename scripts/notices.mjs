@@ -34,6 +34,7 @@ function authorOf(pkg) {
 export function noticesText({
   moduleIds,
   fonts,
+  graphics = [],
   readFile = (path) => readFileSync(path, 'utf8'),
   listDir = (dir) => readdirSync(dir),
 }) {
@@ -68,6 +69,11 @@ export function noticesText({
   for (const font of fonts) {
     sections.push(`${font.name} (font)\n${readFile(font.licenseFile).trim()}`);
   }
+  for (const source of graphics) {
+    sections.push(
+      `${source.name} (graphics)\n${source.credit}\n${readFile(source.licenseFile).trim()}`,
+    );
+  }
   const rule = `\n\n${'-'.repeat(72)}\n\n`;
   return `Third-party software and fonts in this app\n\n${sections.join(rule)}\n`;
 }
@@ -86,6 +92,31 @@ export function appFonts(listDir = (dir) => readdirSync(dir)) {
         ),
       licenseFile: join(FONTS_DIR, name),
     }));
+}
+
+const GRAPHIC_LICENCES_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../src/graphics/licenses',
+);
+
+/** The graphics library's licensed sources (src/graphics/licenses; see LICENSES.md). */
+export function appGraphicLicences() {
+  return [
+    {
+      name: 'Lucide icons',
+      /** Ids of its graphics start with this (src/graphics/library.ts). */
+      prefix: 'lucide-',
+      credit: 'Icons from Lucide (https://lucide.dev), ISC licence.',
+      licenseFile: join(GRAPHIC_LICENCES_DIR, 'Lucide-LICENSE.txt'),
+    },
+    {
+      name: 'Twemoji',
+      prefix: 'twemoji-',
+      credit:
+        'Emoji graphics from Twemoji, Copyright Twitter, Inc and other contributors, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: a size was added to each file.',
+      licenseFile: join(GRAPHIC_LICENCES_DIR, 'Twemoji-LICENSE-GRAPHICS.txt'),
+    },
+  ];
 }
 
 export const NOTICES_MODULE = 'virtual:third-party-notices';
@@ -118,10 +149,12 @@ export function thirdPartyNotices() {
       const chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
       const target = chunks.find((chunk) => chunk.code.includes(PLACEHOLDER));
       if (!target) return;
-      const shippedFonts = Object.keys(bundle).join('\n');
+      const shippedFiles = Object.keys(bundle).join('\n');
       const text = noticesText({
         moduleIds: chunks.flatMap((chunk) => chunk.moduleIds),
-        fonts: appFonts().filter((font) => shippedFonts.includes(font.name.replaceAll(' ', ''))),
+        fonts: appFonts().filter((font) => shippedFiles.includes(font.name.replaceAll(' ', ''))),
+        // A source is named when the build ships any of its graphics.
+        graphics: appGraphicLicences().filter((source) => shippedFiles.includes(source.prefix)),
       });
       // The placeholder stands in a string literal of any quote style; replace it whole.
       const literal = new RegExp(`(["'\`])${PLACEHOLDER}\\1`);

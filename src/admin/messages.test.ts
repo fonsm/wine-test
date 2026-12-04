@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createI18n } from '../i18n';
+import { addMessages, createI18n } from '../i18n';
 import { adminMessages } from './messages';
+
+addMessages('admin', adminMessages);
 
 describe('admin messages (the template editor in the Shopify admin)', () => {
   it('has the same keys in German and English', () => {

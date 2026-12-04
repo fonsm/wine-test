@@ -18,6 +18,9 @@ export interface EditorMessages {
   noSelection: string;
   fontGroups: { serif: string; 'sans-serif': string; cursive: string };
   curveHint: string;
+  graphicLayer: string;
+  graphics: { title: string; category: string; hint: string };
+  useAsBackground: string;
   fields: {
     text: string;
     font: string;
@@ -118,6 +121,13 @@ const en: EditorMessages = {
   fontGroups: { serif: 'Serif', 'sans-serif': 'Sans serif', cursive: 'Script and handwriting' },
   curveHint:
     'A curved text is one line: 90° arches it up, −90° bends it down, 360° makes a circle.',
+  graphicLayer: 'Graphic',
+  graphics: {
+    title: 'Graphics',
+    category: 'Kind of graphic',
+    hint: 'Drag a graphic onto the label, or choose it to place it in the middle.',
+  },
+  useAsBackground: 'Use as background',
   licences: 'Licences',
   licencesTitle: 'Third-party software and fonts',
   licencesIntro:
@@ -190,6 +200,13 @@ const de: EditorMessages = {
   },
   curveHint:
     'Ein Text im Bogen steht in einer Zeile: 90° wölbt ihn nach oben, −90° nach unten, 360° ergibt einen Kreis.',
+  graphicLayer: 'Grafik',
+  graphics: {
+    title: 'Grafiken',
+    category: 'Art der Grafik',
+    hint: 'Ziehen Sie eine Grafik auf das Etikett, oder wählen Sie sie, um sie in die Mitte zu setzen.',
+  },
+  useAsBackground: 'Als Hintergrund verwenden',
   licences: 'Lizenzen',
   licencesTitle: 'Software und Schriften von Dritten',
   licencesIntro:

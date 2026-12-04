@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PNG_DATA_URL, sampleDesign } from '../model/testing/fixtures';
 import type { DesignElement } from '../model/schema';
+import { loadGraphicSvg } from '../graphics/load';
 import { layerSwatch } from './layerSwatch';
 
 const design = sampleDesign();
@@ -38,5 +39,31 @@ describe('layerSwatch (the coloured indicator of a layer)', () => {
       kind: 'image',
       src: PNG_DATA_URL,
     });
+  });
+});
+
+describe('layerSwatch of a graphic', () => {
+  const graphic = (graphicId: string, color: string | null) =>
+    ({
+      id: 'g',
+      type: 'graphic',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      rotation: 0,
+      opacity: 1,
+      graphicId,
+      style: { color, fit: 'contain' },
+    }) as DesignElement;
+
+  it('is a small picture of it once loaded, else its colour as an outline', async () => {
+    expect(layerSwatch(graphic('seal-ring', '#123456'), sampleDesign())).toEqual({
+      kind: 'outline',
+      color: '#123456',
+    });
+    await loadGraphicSvg('seal-ring');
+    const swatch = layerSwatch(graphic('seal-ring', '#123456'), sampleDesign());
+    expect(swatch.kind === 'image' && swatch.src).toMatch(/^data:image\/svg\+xml/);
   });
 });

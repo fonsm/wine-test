@@ -3,9 +3,14 @@ import { MIGRATIONS, migrateDesign, type Migrations } from './migrate';
 import { CURRENT_SCHEMA_VERSION } from './schema';
 
 describe('migrateDesign', () => {
-  it('version 2 added the collar label, version 3 letter spacing, version 4 curved text', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(4);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3']);
+  it('version 2 added the collar label, 3 letter spacing, 4 curved text, 5 graphics', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(5);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('a version 4 design stays as it is: version 5 only adds graphics', () => {
+    const raw = { schemaVersion: 4, elements: [{ id: 't', type: 'text', style: {} }] };
+    expect(migrateDesign(raw, 4)).toEqual({ ...raw, schemaVersion: 5 });
   });
 
   it('a version 1 design gets the collar label, switched off', () => {
@@ -43,7 +48,9 @@ describe('migrateDesign', () => {
   it('a version 3 design gets straight texts (curve 0), and nothing else changes', () => {
     const text = { id: 't', type: 'text', style: { letterSpacingEm: 0.1 } };
     const shape = { id: 's', type: 'shape', style: { fill: '#ffffff' } };
-    expect(migrateDesign({ schemaVersion: 3, elements: [text, shape, null] }, 3)).toEqual({
+    expect(
+      migrateDesign({ schemaVersion: 3, elements: [text, shape, null] }, 3, MIGRATIONS, 4),
+    ).toEqual({
       schemaVersion: 4,
       elements: [{ ...text, style: { ...text.style, curveDeg: 0 } }, shape, null],
     });

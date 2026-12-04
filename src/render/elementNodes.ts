@@ -4,6 +4,7 @@ import type Konva from 'konva';
 import { pointsToMm } from '../editor/units';
 import { cssFontFamily } from '../fonts/fonts';
 import { curvedTextPath } from './curve';
+import { graphicImageUrl } from '../graphics/load';
 import type { Design, DesignElement } from '../model/schema';
 
 /** Paper colour behind all elements. */
@@ -144,6 +145,29 @@ export function elementNode(
         height,
       );
       return { kind: 'image', config: { image, ...placement, listening: false } };
+    }
+    case 'graphic': {
+      const url = graphicImageUrl(element);
+      const image = url ? lookupImage(url) : null;
+      if (!image) return null;
+      const placement = imagePlacement(
+        element.style.fit,
+        image.naturalWidth,
+        image.naturalHeight,
+        width,
+        height,
+      );
+      return {
+        kind: 'image',
+        config: {
+          image,
+          x: placement.x,
+          y: placement.y,
+          width: placement.width,
+          height: placement.height,
+          listening: false,
+        },
+      };
     }
     case 'shape': {
       const { style } = element;

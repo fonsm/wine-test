@@ -1,4 +1,5 @@
 import { useId, type Ref } from 'react';
+import { graphicInfo } from '../graphics/library';
 import { useT } from '../i18n/I18nContext';
 import { FONTS, type FontInfo } from '../fonts/fonts';
 
@@ -8,6 +9,7 @@ import {
   MAX_LETTER_SPACING_EM,
   MIN_LETTER_SPACING_EM,
   type DesignElement,
+  type GraphicElement,
   type TextElement,
 } from '../model/schema';
 import { NumberField } from './NumberField';
@@ -18,6 +20,8 @@ interface PropertiesPanelProps {
   /** `merge`: typing into a field becomes one undo step. */
   onChange: (patch: ElementPatch, merge: boolean) => void;
   onReorder: (direction: LayerDirection) => void;
+  /** "Use as background", for graphics and images. */
+  onMakeBackground: () => void;
   textFieldRef: Ref<HTMLTextAreaElement>;
 }
 
@@ -25,6 +29,7 @@ export function PropertiesPanel({
   element,
   onChange,
   onReorder,
+  onMakeBackground,
   textFieldRef,
 }: PropertiesPanelProps) {
   const t = useT();
@@ -39,6 +44,12 @@ export function PropertiesPanel({
         <div key={element.id} className="editor-fields">
           {element.type === 'text' && (
             <TextFields element={element} onChange={onChange} textFieldRef={textFieldRef} />
+          )}
+          {element.type === 'graphic' && <GraphicFields element={element} onChange={onChange} />}
+          {(element.type === 'graphic' || element.type === 'image') && (
+            <button type="button" className="editor-wide-button" onClick={onMakeBackground}>
+              {t('editor:useAsBackground')}
+            </button>
           )}
           <div className="editor-grid">
             <NumberField
@@ -255,5 +266,32 @@ function TextFields({
         </label>
       </div>
     </>
+  );
+}
+
+/** A graphic's colour, for one-colour graphics (multi-colour ones keep their own colours). */
+function GraphicFields({
+  element,
+  onChange,
+}: {
+  element: GraphicElement;
+  onChange: PropertiesPanelProps['onChange'];
+}) {
+  const t = useT();
+  const colorId = useId();
+  const graphic = graphicInfo(element.graphicId);
+  if (graphic?.colors !== 'one') return null;
+  return (
+    <div className="editor-field">
+      <label htmlFor={colorId}>{t('editor:fields.color')}</label>
+      <input
+        id={colorId}
+        type="color"
+        value={(element.style.color ?? graphic.defaultColor ?? '#000000').slice(0, 7)}
+        onChange={(event) => {
+          onChange({ graphicStyle: { color: event.target.value } }, true);
+        }}
+      />
+    </div>
   );
 }

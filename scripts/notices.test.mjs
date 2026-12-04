@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appFonts, noticesText, packageDirOf } from './notices.mjs';
+import { appFonts, appGraphicLicences, noticesText, packageDirOf } from './notices.mjs';
 
 describe('packageDirOf (which installed package a bundled module comes from)', () => {
   it.each([
@@ -90,5 +90,24 @@ describe('appFonts', () => {
   it('names the fonts from their licence files, readable', () => {
     const fonts = appFonts(() => ['OFL-EBGaramond.txt', 'OFL-PlayfairDisplay.txt', 'Inter.ttf']);
     expect(fonts.map((font) => font.name)).toEqual(['EB Garamond', 'Playfair Display']);
+  });
+});
+
+describe('graphics in the notices', () => {
+  it('adds a section per graphics source, with its credit and licence text', () => {
+    const text = noticesText({
+      moduleIds: [],
+      fonts: [],
+      graphics: [{ name: 'Twemoji', credit: 'Copyright Twitter', licenseFile: '/g/tw.txt' }],
+      readFile: () => 'Attribution 4.0 International',
+      listDir: () => [],
+    });
+    expect(text).toMatch(
+      /^Twemoji \(graphics\)\nCopyright Twitter\nAttribution 4\.0 International$/m,
+    );
+  });
+
+  it("knows the library's licensed sources: Lucide and Twemoji", () => {
+    expect(appGraphicLicences().map((each) => each.name)).toEqual(['Lucide icons', 'Twemoji']);
   });
 });

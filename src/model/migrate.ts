@@ -23,6 +23,8 @@ export const MIGRATIONS: Migrations = {
       ? raw.elements.map((element: unknown) => withTextStyle(element, { curveDeg: 0 }))
       : raw.elements,
   }),
+  // Version 5 added graphics from the built-in library: older designs have none.
+  4: (raw) => raw,
 };
 
 const isRecord = (value: unknown): value is RawDesign =>

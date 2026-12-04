@@ -1,6 +1,7 @@
 // Editor state: the design (with undo history) is the only document state. The selection is
 // view state and is never saved or put on the undo stack.
 import { collarDefaults } from '../collar/defaults';
+import { graphicInfo } from '../graphics/library';
 import { designSchema, type Design, type DesignElement } from '../model/schema';
 import type { LabelSize } from '../print/geometry';
 import {
@@ -13,15 +14,17 @@ import {
   type History,
 } from './history';
 import {
+  addGraphicElement,
   addImageElement,
   addTextElement,
   deleteElement,
+  type ElementPatch,
+  type LayerDirection,
+  makeBackground,
+  moveElementTo,
   reorderElement,
   resizeLabel,
   updateElement,
-  type ElementPatch,
-  type LayerDirection,
-  moveElementTo,
 } from './operations';
 
 export interface EditorState {
@@ -39,6 +42,16 @@ export type EditorAction =
       widthPx: number;
       heightPx: number;
     }
+  /** A graphic from the library; `at`: where it was dropped (label mm), else in the middle. */
+  | {
+      type: 'addGraphic';
+      elementId: string;
+      graphicId: string;
+      aspect: number;
+      at?: { x: number; y: number };
+    }
+  /** "Use as background": over the whole label with bleed, behind everything. */
+  | { type: 'makeBackground'; id: string }
   /** `merge`: consecutive changes to the same fields of the same element become one undo step (typing). */
   | { type: 'update'; id: string; patch: ElementPatch; merge?: boolean }
   | { type: 'delete'; id: string }
@@ -94,6 +107,15 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       if (!designSchema.safeParse(next).success) return state;
       return withHistory(state, commit(state.history, next), action.elementId);
     }
+    case 'addGraphic': {
+      const graphic = graphicInfo(action.graphicId);
+      if (!graphic) return state;
+      const next = addGraphicElement(design, { ...action, graphic });
+      if (!designSchema.safeParse(next).success) return state;
+      return withHistory(state, commit(state.history, next), action.elementId);
+    }
+    case 'makeBackground':
+      return withHistory(state, commit(state.history, makeBackground(design, action.id)));
     case 'update': {
       const next = updateElement(design, action.id, action.patch);
       const key = action.merge ? mergeKey(action.id, action.patch) : undefined;

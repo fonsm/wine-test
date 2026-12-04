@@ -6,6 +6,7 @@ import type { Design, DesignElement } from '../model/schema';
 import { PAPER_COLOR, elementNode, type ElementNode } from './elementNodes';
 import { designFontSpecs, loadFonts } from './fonts';
 import { cachedImage, loadImage } from './images';
+import { graphicImageUrl, loadGraphicSvg } from '../graphics/load';
 import { renderSizePx } from './resolution';
 
 function createNode({ kind, config }: ElementNode): Konva.Shape {
@@ -30,9 +31,18 @@ export async function prepareDesign(design: Design): Promise<void> {
   const dataUrls = design.elements.flatMap((element) =>
     element.type === 'image' ? [design.assets[element.assetId]?.dataUrl ?? ''] : [],
   );
+  const graphics = design.elements.flatMap((element) =>
+    element.type === 'graphic' ? [element] : [],
+  );
   await Promise.all([
     loadFonts(designFontSpecs(design)),
     ...dataUrls.filter(Boolean).map((dataUrl) => loadImage(dataUrl)),
+    // A graphic's picture, once its file is there.
+    ...graphics.map(async (element) => {
+      await loadGraphicSvg(element.graphicId);
+      const url = graphicImageUrl(element);
+      if (url) await loadImage(url);
+    }),
   ]);
 }
 
