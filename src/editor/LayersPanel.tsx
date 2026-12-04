@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useT } from '../i18n/I18nContext';
 import type { Design, DesignElement } from '../model/schema';
+import { graphicName } from '../graphics/library';
 import { layerSwatch } from './layerSwatch';
 import type { LayerDirection } from './operations';
 
@@ -34,7 +35,10 @@ export function layerName(t: TFunction, element: DesignElement): string {
     case 'shape':
       return t('editor:shapeLayer');
     case 'graphic':
-      return t(`graphics:names.${element.graphicId}`, { defaultValue: t('editor:graphicLayer') });
+      return (
+        graphicName(element.graphicId) ??
+        t(`graphics:names.${element.graphicId}`, { defaultValue: t('editor:graphicLayer') })
+      );
   }
 }
 

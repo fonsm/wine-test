@@ -34,6 +34,7 @@ async function openShop(
   {
     withoutBottle = false,
     collar = false,
+    graphics = null,
     labelSize = null,
     // Like a real shop, the bottle has a template: the Classic one, by its German name.
     templates = [
@@ -45,6 +46,8 @@ async function openShop(
     labelSize?: [number, number] | null;
     /** The bottle's label templates, as the block writes them (a JSON list); null for none. */
     templates?: unknown[] | null;
+    /** The shop's own graphics, as the block writes them (a JSON list); null for none. */
+    graphics?: unknown[] | null;
   } = {},
 ): Promise<ReturnType<typeof recordRequests>> {
   const recorder = recordRequests(page);
@@ -63,6 +66,14 @@ async function openShop(
     }
     return new URL(request.url()).pathname === PRODUCT_PATH
       ? route.fulfill({ path: 'e2e/shop/product.html', contentType: 'text/html' })
+      : route.fulfill({ status: 404 });
+  });
+  // The shop's own files (Shopify serves them from the shop's domain, too).
+  await page.route(`${SHOP}/cdn/shop/files/**`, (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    const body = SHOP_FILES[name];
+    return body
+      ? route.fulfill({ body, contentType: 'image/svg+xml' })
       : route.fulfill({ status: 404 });
   });
   await page.route(`${CDN}/**`, (route) => {
@@ -116,6 +127,19 @@ async function openShop(
       });
     }, JSON.stringify(templates));
   }
+  if (graphics) {
+    await page.addInitScript((json) => {
+      document.addEventListener('readystatechange', () => {
+        const host = document.querySelector('[data-wine-label-designer]');
+        if (document.readyState !== 'interactive' || !host) return;
+        const script = document.createElement('script');
+        script.type = 'application/json';
+        script.dataset.graphics = '';
+        script.textContent = json;
+        host.append(script);
+      });
+    }, JSON.stringify(graphics));
+  }
   if (collar) {
     // The product's Bottle entry offers the collar label (its yes/no field).
     await page.addInitScript(() => {
@@ -129,8 +153,17 @@ async function openShop(
   return recorder;
 }
 
+/** The shop's own graphic files (AGENTS.md, "Shop graphics"): one plain, one with a script. */
+const SHOP_FILES: Record<string, string> = {
+  'logo.svg':
+    '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><path fill="#123456" d="M0 0H20V10z"/></svg>',
+  'broken.svg':
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>',
+};
+
 const SOURCES: AllowedSource[] = [
   { origin: SHOP, paths: new RegExp(`^${PRODUCT_PATH}$`) },
+  { origin: SHOP, paths: /^\/cdn\/shop\/files\/[\w.-]+\.svg$/, query: /^\?v=\d+$/ },
   { origin: CDN, paths: new RegExp(`^${ASSETS}[\\w.-]+$`) },
 ];
 
@@ -683,6 +716,46 @@ test('"Licences" in the popup shows the notices, and closing them keeps the popu
   await page.keyboard.press('Escape');
   await expect(notices).toBeHidden();
   await expect(popup(page)).toBeVisible();
+});
+
+test("the shop's own graphics: offered first, drawn, recoloured; a broken file is not used", async ({
+  page,
+}) => {
+  const recorder = await openShop(page, {
+    graphics: [
+      { handle: 'logo', name: 'Unser Logo', url: '/cdn/shop/files/logo.svg?v=1', one_colour: true },
+      {
+        handle: 'broken',
+        name: 'Kaputt',
+        url: '/cdn/shop/files/broken.svg?v=1',
+        one_colour: false,
+      },
+    ],
+  });
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning') warnings.push(message.text());
+  });
+  await openPopup(page);
+  const gallery = popup(page).getByRole('region', { name: de('editor:graphics.title') });
+  await expect(gallery.getByLabel(de('editor:graphics.category'), { exact: true })).toHaveValue(
+    'shop',
+  );
+  await gallery.getByRole('button', { name: 'Unser Logo', exact: true }).click();
+  await openLayers(page);
+  const layers = popup(page).getByRole('list', { name: de('editor:layers') });
+  await expect(layers.getByRole('button', { name: 'Unser Logo' })).toBeVisible();
+  // One colour: the shopper can choose it.
+  await expect(popup(page).getByLabel(de('editor:fields.color'), { exact: true })).toBeVisible();
+
+  // The broken file is refused when it is loaded: nothing is added.
+  await gallery.getByRole('button', { name: 'Kaputt', exact: true }).click();
+  await expect.poll(() => warnings.join(' ')).toContain('<script>');
+  await expect(layers.getByRole('button', { name: 'Kaputt' })).toHaveCount(0);
+
+  expect(privacyProblems(await recorder.requests(), { sources: SOURCES, userData: [] })).toEqual(
+    [],
+  );
 });
 
 // The personalised label (AGENTS.md, "Order upload"): picking "Personalised label" in the

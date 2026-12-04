@@ -15,6 +15,11 @@ export interface RecordedRequest {
 export interface AllowedSource {
   origin: string;
   paths: RegExp;
+  /**
+   * A query these files may have, and nothing else: only the shop's own graphics, whose
+   * address carries Shopify's file version (`?v=<number>`, set by the shop, never user data).
+   */
+  query?: RegExp;
 }
 
 /** The standalone app: its page and its built files, from its own origin only. */
@@ -45,8 +50,12 @@ export function privacyProblems(
     if (rules.length === 0) problems.push(`request to another origin: ${where}`);
     if (request.method !== 'GET') problems.push(`sends data (${request.method}): ${where}`);
     if (request.postData) problems.push(`has a request body: ${where}`);
-    if (url.search || url.hash) problems.push(`has a query string or fragment: ${where}`);
-    if (rules.length > 0 && !rules.some((rule) => rule.paths.test(url.pathname))) {
+    const matching = rules.filter((rule) => rule.paths.test(url.pathname));
+    const allowedQuery = matching.some((rule) => rule.query?.test(url.search) === true);
+    if (url.hash || (url.search && !allowedQuery)) {
+      problems.push(`has a query string or fragment: ${where}`);
+    }
+    if (rules.length > 0 && matching.length === 0) {
       problems.push(`not one of the app's static files: ${where}`);
     }
     const sent = [request.url, request.postData ?? '', ...Object.values(request.headers)].join(

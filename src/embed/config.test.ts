@@ -318,3 +318,52 @@ describe('parseEmbedConfig: the label variant (personalised label in the popup)'
     }
   });
 });
+
+describe("parseEmbedConfig: the shop's own graphics", () => {
+  it('reads them from the JSON script, with their handle, name, file and colour mode', () => {
+    const config = parse({
+      graphicsJson: JSON.stringify([
+        {
+          handle: 'logo',
+          name: 'Our logo',
+          url: 'https://cdn.shopify.com/s/files/1/logo.svg',
+          one_colour: true,
+        },
+        {
+          handle: 'flag',
+          name: 'Flag',
+          url: '//shop.example/cdn/shop/files/flag.svg',
+          one_colour: false,
+        },
+      ]),
+    });
+    expect(config.graphics).toEqual([
+      {
+        handle: 'logo',
+        name: 'Our logo',
+        url: 'https://cdn.shopify.com/s/files/1/logo.svg',
+        oneColour: true,
+      },
+      {
+        handle: 'flag',
+        name: 'Flag',
+        url: '//shop.example/cdn/shop/files/flag.svg',
+        oneColour: false,
+      },
+    ]);
+    expect(config.warnings.filter((warning) => warning.includes('graphic'))).toEqual([]);
+  });
+
+  it('leaves out broken entries with a warning, and has none without the script', () => {
+    const config = parse({
+      graphicsJson: JSON.stringify([
+        { handle: 'x', name: '', url: 'https://cdn.shopify.com/x.svg' },
+        7,
+      ]),
+    });
+    expect(config.graphics).toEqual([]);
+    expect(config.warnings.filter((warning) => warning.includes('graphic'))).toHaveLength(2);
+    expect(parse({}).graphics).toEqual([]);
+    expect(parse({ graphicsJson: '{' }).warnings.join(' ')).toContain('graphics');
+  });
+});
