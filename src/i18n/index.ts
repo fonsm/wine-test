@@ -1,4 +1,5 @@
 import i18next, { type i18n } from 'i18next';
+import { adminMessages } from '../admin/messages';
 import { appMessages } from '../app/messages';
 import { editorMessages } from '../editor/messages';
 import { exportMessages } from '../export/messages';
@@ -28,7 +29,7 @@ export function createI18n(language: Language): i18n {
     lng: language,
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: LANGUAGES,
-    ns: ['app', 'upload', 'design', 'editor', 'preview', 'export', 'templates'],
+    ns: ['app', 'upload', 'design', 'editor', 'preview', 'export', 'templates', 'admin'],
     resources: {
       en: {
         app: appMessages.en,
@@ -38,6 +39,7 @@ export function createI18n(language: Language): i18n {
         preview: previewMessages.en,
         export: exportMessages.en,
         templates: templateMessages.en,
+        admin: adminMessages.en,
       },
       de: {
         app: appMessages.de,
@@ -47,6 +49,7 @@ export function createI18n(language: Language): i18n {
         preview: previewMessages.de,
         export: exportMessages.de,
         templates: templateMessages.de,
+        admin: adminMessages.de,
       },
     },
     initAsync: false,
