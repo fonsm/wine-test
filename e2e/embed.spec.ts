@@ -652,6 +652,26 @@ test("a WOFF2 font loads in the shop under the app's own name", async ({ page })
   expect((await faces()).map(([family]) => family)).not.toContain('Fraunces');
 });
 
+test("the graphics gallery works in the popup, with only the app's own files", async ({ page }) => {
+  const recorder = await openShop(page);
+  await openPopup(page);
+  const gallery = popup(page).getByRole('region', { name: de('editor:graphics.title') });
+  await gallery.getByLabel(de('editor:graphics.category'), { exact: true }).selectOption('nature');
+  await gallery.getByRole('button', { name: de('graphics:names.grapes'), exact: true }).click();
+  await openLayers(page);
+  await expect(
+    popup(page)
+      .getByRole('list', { name: de('editor:layers') })
+      .getByRole('button', {
+        name: de('graphics:names.grapes'),
+      }),
+  ).toBeVisible();
+  expect(privacyProblems(await recorder.requests(), { sources: SOURCES, userData: [] })).toEqual(
+    [],
+  );
+  expect(recorder.sockets).toEqual([]);
+});
+
 test.describe('personalised label in a popup', () => {
   const themeAdd = (page: Page) => page.locator('#product-form-main button');
   const price = (page: Page) => page.locator('[data-theme-price]');

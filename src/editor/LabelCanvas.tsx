@@ -21,6 +21,8 @@ import { cachedImage, loadImage } from '../render/images';
 import { MIN_ELEMENT_SIZE_MM, type ElementPatch } from './operations';
 import { SNAP_THRESHOLD_PX, snapBox, snapGuides, type Guides } from './snap';
 import { fromNodePosition, toNodePosition } from './units';
+import { GRAPHIC_DRAG_TYPE } from '../graphics/library';
+import { graphicImageUrl, loadGraphicSvg } from '../graphics/load';
 
 interface LabelCanvasProps {
   design: Design;
@@ -30,6 +32,8 @@ interface LabelCanvasProps {
   onSelect: (id: string | null) => void;
   onChange: (id: string, patch: ElementPatch) => void;
   onEditText: (id: string) => void;
+  /** A graphic from the gallery dropped on the label, at this point (label mm). */
+  onDropGraphic?: (graphicId: string, at: { x: number; y: number }) => void;
 }
 
 interface ActiveGuides {
@@ -54,6 +58,7 @@ export function LabelCanvas({
   onSelect,
   onChange,
   onEditText,
+  onDropGraphic,
 }: LabelCanvasProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -142,6 +147,22 @@ export function LabelCanvas({
       role="application"
       aria-label={label}
       aria-describedby={helpId}
+      onDragOver={(event) => {
+        if (!onDropGraphic || !event.dataTransfer.types.includes(GRAPHIC_DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      }}
+      onDrop={(event) => {
+        const graphicId = event.dataTransfer.getData(GRAPHIC_DRAG_TYPE);
+        const wrapper = wrapperRef.current;
+        if (!onDropGraphic || !graphicId || !wrapper || pxPerMm <= 0) return;
+        event.preventDefault();
+        const box = wrapper.getBoundingClientRect();
+        onDropGraphic(graphicId, {
+          x: (event.clientX - box.left - origin) / pxPerMm,
+          y: (event.clientY - box.top - origin) / pxPerMm,
+        });
+      }}
       tabIndex={0}
     >
       {width > 0 && (
@@ -215,7 +236,10 @@ export function LabelCanvas({
               ref={transformerRef}
               rotateEnabled
               flipEnabled={false}
-              keepRatio={selected?.type === 'image'}
+              keepRatio={
+                selected?.type === 'image' ||
+                (selected?.type === 'graphic' && selected.style.fit === 'contain')
+              }
               rotationSnaps={[0, 90, 180, 270]}
               rotationSnapTolerance={4}
               anchorSize={coarsePointer ? 22 : 10}
@@ -304,6 +328,10 @@ function ElementContent({
   fontsVersion: number;
 }) {
   useLoadedImage(element.type === 'image' ? design.assets[element.assetId]?.dataUrl : undefined);
+  useLoadedGraphic(
+    element.type === 'graphic' ? element.graphicId : undefined,
+    element.type === 'graphic' ? element.style.color : null,
+  );
   const node = elementNode(element, design, pxPerMm, cachedImage);
   switch (node?.kind) {
     case undefined:
@@ -337,6 +365,26 @@ function useLoadedImage(dataUrl: string | undefined): void {
       active = false;
     };
   }, [dataUrl]);
+}
+
+/** Loads a graphic's file and its picture in this colour, and re-renders once both are ready. */
+function useLoadedGraphic(graphicId: string | undefined, color: string | null): void {
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    if (!graphicId) return;
+    let active = true;
+    void loadGraphicSvg(graphicId)
+      .then(() => {
+        const url = graphicImageUrl({ graphicId, style: { color } });
+        return url && !cachedImage(url) ? loadImage(url) : null;
+      })
+      .then(() => {
+        if (active) setLoaded((count) => count + 1);
+      });
+    return () => {
+      active = false;
+    };
+  }, [graphicId, color]);
 }
 
 /** Loads the fonts used by text elements and returns a counter that changes when fonts finish loading. */

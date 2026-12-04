@@ -13,7 +13,7 @@ Everything runs in your browser. There is no backend, no account, no analytics a
 
 ## What it does
 
-1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with 14 bundled fonts (serif, sans-serif, script), letter spacing and curved text, photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
+1. **Design a label** on a canvas at true size (default 90 × 120 mm, with 3 mm bleed and safe margin): text with 14 bundled fonts (serif, sans-serif, script), letter spacing and curved text, graphics from the built-in library (frames, ornaments, emblems, emoji), photos (PNG, JPEG, WebP; metadata removed), and shapes from the templates. Drag, resize, rotate, snap, layers, undo/redo; mouse, touch and keyboard.
 2. **Start from a template** (Classic, Elegant, Modern, or empty) and **pick a bottle** (Bordeaux, Burgundy, Champagne, Schlegel, Sparkling).
 3. **Add a collar label** (optional, off by default): a band around the neck with one short text on a background colour. Switched on, it starts with the label's first text and background colour, in the label's font; text and colour can be changed. See "Collar label".
 4. **See it on the bottle** in a live 3D preview, or a flat preview if 3D is not available.
@@ -233,9 +233,22 @@ The property name `Label PDF` is the same in every language, because the shop's 
 
 **Known gap:** the original cart upload stays online behind its (unguessable) link and the shop cannot delete it; deleting the Files copy removes only the copy (see "Open issues").
 
+## Graphics library
+
+Built-in drawings for labels (decided by the project owner on 2026-12-04): frames, ornaments, seals, nature and animals, occasions, backgrounds. They ship with the app as SVG files in `src/graphics/svg/`, listed in `src/graphics/library.ts`. **There is no SVG upload** (AGENTS.md); shoppers and shop owners choose from this library only.
+
+- **Using them:** the "Graphics" panel shows them by kind. Drag one onto the label (it lands where it is dropped), or choose it (click, Enter) to place it in the middle. Frames fit inside the safe margin, backgrounds cover the label with bleed and go behind everything. "Use as background" does the same for any graphic or photo.
+- **Colour:** one-colour graphics are drawn in `currentColor`; the app puts the chosen colour in its place ("Colour" in the properties). Multi-colour graphics (emoji) keep their own colours.
+- **In designs:** a graphic element stores only the graphic's id, its colour and how it fits (`graphicId`, `style.color`, `style.fit`; design schema version 5). Templates stay tiny. Ids are never renamed or removed.
+- **Drawing:** each file is its own small script, loaded when a label or the gallery needs it, and drawn as an image (`data:` URL). Browsers show SVG images without running scripts or loading anything. In the PDF a graphic is a 600 dpi picture, like text.
+- **Rules for every file** (`src/graphics/library.test.ts`): plain shapes only (no scripts, text, images, links, styles or event attributes; `url()` only for its own patterns), a size and a `viewBox`, at most 40 kB, a name in English and German, and an entry in LICENSES.md. Sources so far: drawn for the app (CC0), Lucide icons (ISC), Twemoji (CC BY 4.0).
+- **Adding a graphic:** put the cleaned file into `src/graphics/svg/` (one colour: `currentColor` only), add it to `GRAPHICS` in `library.ts`, give it a name in `src/graphics/messages.ts`, and an entry in LICENSES.md; the tests check the rest.
+
 ## Assumptions
 
 These were decided without confirmed requirements and can be changed:
+
+- **First load** (`BUNDLE_BUDGETS` in `scripts/policy.mjs`): the JavaScript loaded before the editor works stays under 240 kB compressed. To keep it there, the admin page's texts are added only by the admin page (`addMessages` in `src/i18n`), and the graphics gallery, the print download and the label size panel are loaded when shown. It is close to the limit (about 240 kB); the next larger feature needs more splitting or a decision on the budget.
 
 - **Fonts** (`src/fonts/fonts.ts`): 14 fonts in three groups, all but Playfair Display reduced to Latin characters as WOFF2 (EB Garamond, Inter and Great Vibes converted on 2026-12-04, saving about 4 MB). The ten added on 2026-12-04 (Cormorant Garamond, Cinzel, Bodoni Moda, Fraunces, Montserrat, Jost, Bebas Neue, Pinyon Script, Pacifico, Caveat) were chosen as popular, freely licensed (SIL OFL) and without a Reserved Font Name. They are **reduced to Latin characters** (Western, Central and Eastern European languages, €, quotes, dashes) and compressed as WOFF2, so the shop bundle stays under Shopify's 10 MB limit for an app extension (now about 8.4 MB). Letters outside that range (for example Greek or Cyrillic) are drawn in a fallback font. Bodoni Moda and Fraunces have one fixed optical size. The conversion is described in LICENSES.md.
 
@@ -252,7 +265,7 @@ These were decided without confirmed requirements and can be changed:
   - The error code list from the requirements was extended by **`DIMENSIONS_TOO_LARGE`** for the maximum pixel size.
   - EXIF, GPS and all other metadata are removed by decoding and re-encoding the image on a canvas. The EXIF orientation is applied first, so photos stay upright. **JPEG stays JPEG** (quality 0.95). **PNG and WebP become PNG**, because pdf-lib can only embed PNG and JPEG.
   - Requires `OffscreenCanvas` and `createImageBitmap` (all current browsers; Safari 16.4 or later).
-- **Design files** (`src/model`, now schema version 4; see the collar label, letter spacing and curved text). The first three points were decided by the project owner:
+- **Design files** (`src/model`, now schema version 5; see the collar label, letter spacing, curved text and the graphics library). The first three points were decided by the project owner:
   - All lengths are **millimetres**.
   - `x`/`y` is the **top-left corner of the unrotated element box**, measured from the label's trim corner (bleed lies at negative values). `rotation` is in degrees, clockwise, **around the box centre**, in the range 0 to under 360.
   - Images are stored **once in an `assets` list** as PNG or JPEG data URLs, and image elements refer to them by id. The data URL content must match its declared type (magic bytes).

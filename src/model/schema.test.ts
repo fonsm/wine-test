@@ -193,3 +193,35 @@ describe('designSchema', () => {
     expect(size(100, 301)).toEqual(['labelSize.heightMm']);
   });
 });
+
+describe('graphic elements (from the built-in library)', () => {
+  const graphic = (patch: Record<string, unknown> = {}) => ({
+    id: 'g1',
+    type: 'graphic',
+    x: 10,
+    y: 10,
+    width: 30,
+    height: 20,
+    rotation: 0,
+    opacity: 1,
+    graphicId: 'grapes',
+    style: { color: '#6b1d2f', fit: 'contain' },
+    ...patch,
+  });
+  const withGraphic = (element: unknown) => ({ ...sampleDesign(), elements: [element] });
+
+  it('accepts a graphic by its library id, with a colour or its own colours', () => {
+    expect(designSchema.safeParse(withGraphic(graphic())).success).toBe(true);
+    const own = graphic({ style: { color: null, fit: 'stretch' } });
+    expect(designSchema.safeParse(withGraphic(own)).success).toBe(true);
+  });
+
+  it.each([
+    ['an id that is not a simple name', graphic({ graphicId: '../x.svg' })],
+    ['SVG content instead of an id', graphic({ svg: '<svg/>' })],
+    ['an unknown fit', graphic({ style: { color: null, fit: 'cover' } })],
+    ['a colour that is not #rrggbb', graphic({ style: { color: 'red', fit: 'contain' } })],
+  ])('rejects %s', (_, element) => {
+    expect(designSchema.safeParse(withGraphic(element)).success).toBe(false);
+  });
+});

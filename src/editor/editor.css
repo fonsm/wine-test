@@ -341,3 +341,44 @@
   width: 20px;
   height: 20px;
 }
+
+/* The graphics gallery: thumbnails in a grid, each a button (drag it, or press it). */
+.graphics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graphics-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: grab;
+}
+
+.graphics-grid img,
+.graphics-placeholder {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  /* The button is what is dragged (with the graphic's id), never the picture on its own. */
+  pointer-events: none;
+}
+
+.graphics-placeholder {
+  width: 100%;
+  height: 100%;
+}
+
+.editor-wide-button {
+  justify-self: start;
+}

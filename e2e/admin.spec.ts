@@ -2,9 +2,11 @@
 // the built admin page (dist-admin, served here at a stand-in address), with a stand-in for
 // Shopify's App Bridge that answers the Admin API like a shop would.
 import { expect, test, type Page } from './fixtures';
-import { createI18n } from '../src/i18n';
+import { adminMessages } from '../src/admin/messages';
+import { addMessages, createI18n } from '../src/i18n';
 import classicTemplate from '../src/templates/data/templates/classic.json' with { type: 'json' };
 
+addMessages('admin', adminMessages);
 const { t } = createI18n('en');
 const ADMIN = 'https://wine-admin.example';
 const APP_BRIDGE = 'https://cdn.shopify.com/shopifycloud/app-bridge.js';

@@ -1,8 +1,8 @@
 import i18next, { type i18n } from 'i18next';
-import { adminMessages } from '../admin/messages';
 import { appMessages } from '../app/messages';
 import { editorMessages } from '../editor/messages';
 import { exportMessages } from '../export/messages';
+import { graphicsMessages } from '../graphics/messages';
 import { designMessages } from '../model/messages';
 import { previewMessages } from '../preview/messages';
 import { templateMessages } from '../templates/messages';
@@ -22,6 +22,19 @@ export function detectLanguage(preferred: readonly string[]): Language {
   return DEFAULT_LANGUAGE;
 }
 
+/**
+ * Texts only one part of the app needs (the admin page's), added by that part before it
+ * renders, so the shop and the workshop do not carry them.
+ */
+const added: Record<string, Record<Language, object>> = {};
+
+export function addMessages(namespace: string, messages: Record<Language, object>): void {
+  added[namespace] = messages;
+}
+
+const addedFor = (language: Language) =>
+  Object.fromEntries(Object.entries(added).map(([ns, messages]) => [ns, messages[language]]));
+
 /** Creates a ready-to-use i18next instance. Resources are bundled, so init is synchronous. */
 export function createI18n(language: Language): i18n {
   const instance = i18next.createInstance();
@@ -29,7 +42,17 @@ export function createI18n(language: Language): i18n {
     lng: language,
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: LANGUAGES,
-    ns: ['app', 'upload', 'design', 'editor', 'preview', 'export', 'templates', 'admin'],
+    ns: [
+      'app',
+      'upload',
+      'design',
+      'editor',
+      'preview',
+      'export',
+      'templates',
+      'graphics',
+      ...Object.keys(added),
+    ],
     resources: {
       en: {
         app: appMessages.en,
@@ -39,7 +62,8 @@ export function createI18n(language: Language): i18n {
         preview: previewMessages.en,
         export: exportMessages.en,
         templates: templateMessages.en,
-        admin: adminMessages.en,
+        ...addedFor('en'),
+        graphics: graphicsMessages.en,
       },
       de: {
         app: appMessages.de,
@@ -49,7 +73,8 @@ export function createI18n(language: Language): i18n {
         preview: previewMessages.de,
         export: exportMessages.de,
         templates: templateMessages.de,
-        admin: adminMessages.de,
+        ...addedFor('de'),
+        graphics: graphicsMessages.de,
       },
     },
     initAsync: false,
