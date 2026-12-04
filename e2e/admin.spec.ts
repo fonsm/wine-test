@@ -460,4 +460,3 @@ test('warns when the shop page cannot read the graphics (storefront access off)'
   await openGraphics(page, hidden);
   await expect(page.getByText(t('admin:storefrontOff'))).toBeVisible();
 });
-
