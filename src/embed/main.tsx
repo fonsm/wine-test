@@ -13,7 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { createI18n } from '../i18n';
 import { I18nProvider } from '../i18n/I18nContext';
 import '../styles.css';
-import { setBottleCatalog } from '../templates/catalog';
+import { setBottleCatalog, setTemplateCatalog } from '../templates/catalog';
 import { parseEmbedConfig } from './config';
 import { registerFonts } from './fontFaces';
 import { LabelOption } from './LabelOption';
@@ -36,6 +36,7 @@ function mount(host: HTMLElement): void {
       collarHeight: host.dataset.collarHeight,
       labelWidth: host.dataset.labelWidth,
       labelHeight: host.dataset.labelHeight,
+      templatesJson: host.querySelector('script[data-templates]')?.textContent ?? null,
       productJson: host.querySelector('script[data-product]')?.textContent ?? null,
       labelOption: host.dataset.labelOption,
       labelValue: host.dataset.labelValue,
@@ -53,6 +54,8 @@ function mount(host: HTMLElement): void {
   }
   // The product's bottle only: the shop chooses it, the shopper does not.
   setBottleCatalog(config.bottle ? [config.bottle] : null);
+  // The bottle's own templates (and the empty label), not the built-in ones.
+  setTemplateCatalog(config.templates, config.labelSize);
   registerFonts(document.fonts);
 
   const shadow = host.attachShadow({ mode: 'open' });

@@ -2,7 +2,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_BOTTLE_ID } from '../model/schema';
 import bordeaux from './data/bottles/bordeaux-750.json';
 import { bottleFromParams } from './bottles';
-import { BOTTLES, activeBottles, bottleShape, defaultBottleId, setBottleCatalog } from './catalog';
+import {
+  BOTTLES,
+  TEMPLATES,
+  activeBottles,
+  activeTemplates,
+  bottleShape,
+  defaultBottleId,
+  setBottleCatalog,
+  setTemplateCatalog,
+  templateDesign,
+} from './catalog';
 
 const shopBottle = (id: string, name: string) => ({
   ...bottleFromParams({ ...bordeaux, id }),
@@ -45,5 +55,47 @@ describe('bottle catalog', () => {
   it('ignores an empty list', () => {
     setBottleCatalog([]);
     expect(activeBottles()).toEqual(BOTTLES);
+  });
+});
+
+describe("template catalog (the shop's own templates, embedded)", () => {
+  afterEach(() => {
+    setTemplateCatalog(null);
+  });
+
+  const shopTemplate = {
+    id: 'gold-classic',
+    name: 'Gold classic',
+    design: { ...templateDesign('classic'), templateId: 'gold-classic' },
+  };
+
+  it('offers the built-in templates by default', () => {
+    expect(activeTemplates()).toBe(TEMPLATES);
+  });
+
+  it("offers the empty label and the shop's templates instead, and finds them by id", () => {
+    setTemplateCatalog([shopTemplate]);
+    expect(activeTemplates().map((template) => template.id)).toEqual(['blank', 'gold-classic']);
+    expect(templateDesign('gold-classic').elements).toEqual(shopTemplate.design.elements);
+    // A copy: changing it never changes the template.
+    templateDesign('gold-classic').elements.length = 0;
+    expect(templateDesign('gold-classic').elements).toEqual(shopTemplate.design.elements);
+    expect(() => templateDesign('classic')).toThrow();
+  });
+
+  it('offers only the empty label for a bottle without templates', () => {
+    setTemplateCatalog([]);
+    expect(activeTemplates().map((template) => template.id)).toEqual(['blank']);
+  });
+
+  it("fits the empty label to the shop's label size", () => {
+    setTemplateCatalog([], { widthMm: 100, heightMm: 80 });
+    expect(templateDesign('blank').labelSize).toEqual({ widthMm: 100, heightMm: 80 });
+  });
+
+  it('restores the built-in templates with null', () => {
+    setTemplateCatalog([shopTemplate]);
+    setTemplateCatalog(null);
+    expect(activeTemplates()).toBe(TEMPLATES);
   });
 });

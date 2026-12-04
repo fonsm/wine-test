@@ -13,7 +13,12 @@
 import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
 import type { BottleShape } from '../templates/bottles';
-import { BOTTLES } from '../templates/catalog';
+import { BOTTLES, type Template } from '../templates/catalog';
+import { resizeLabel } from '../editor/operations';
+import { parseDesignJson } from '../model/serialize';
+
+/** A template's name as the shop typed it, shortened for the gallery. */
+const MAX_TEMPLATE_NAME_LENGTH = 80;
 import {
   LABEL_HEIGHT_MM,
   LABEL_WIDTH_MM,
@@ -39,6 +44,8 @@ export interface EmbedInput {
   /** data-label-width, data-label-height: the bottle's label size in mm (the Bottle entry). */
   labelWidth: string | undefined;
   labelHeight: string | undefined;
+  /** The text of the JSON script with the bottle's label templates (a list), or null. */
+  templatesJson: string | null;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
@@ -75,6 +82,8 @@ export interface EmbedConfig {
   collarAllowed: boolean;
   /** The label's size, set by the bottle in the shop: the shopper does not change it. */
   labelSize: LabelSize;
+  /** The bottle's own label templates, checked and fitted to its label size. */
+  templates: Template[];
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
   /** Problems with the shop's data, for the console (the app still starts). */
@@ -214,6 +223,50 @@ function shopLabelSize(input: EmbedInput, warnings: string[]): LabelSize {
   return size;
 }
 
+const shopTemplateSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  name: z.string().trim().min(1).max(MAX_TEMPLATE_NAME_LENGTH),
+  design: z.unknown(),
+});
+
+/**
+ * The bottle's label templates (the shop's "Label template" entries): each is checked like a
+ * design file and fitted to the label size; a broken one is left out, with a warning.
+ */
+function shopTemplates(json: string | null, labelSize: LabelSize, warnings: string[]): Template[] {
+  const text = json?.trim() ?? '';
+  if (text === '' || text === 'null') return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    warnings.push("The bottle's templates are not valid JSON; offering none.");
+    return [];
+  }
+  if (!Array.isArray(data)) {
+    warnings.push("The bottle's templates are not a list; offering none.");
+    return [];
+  }
+  return data.flatMap((entry, index): Template[] => {
+    const parsed = shopTemplateSchema.safeParse(entry);
+    if (!parsed.success) {
+      warnings.push(
+        `The bottle's template ${String(index + 1)}: ${describe(parsed.error.issues)}; left out.`,
+      );
+      return [];
+    }
+    const { id, name } = parsed.data;
+    const loaded = parseDesignJson(JSON.stringify(parsed.data.design ?? null));
+    if (!loaded.ok) {
+      warnings.push(
+        `The bottle's template "${id}" is not a valid design (${loaded.error.code}); left out.`,
+      );
+      return [];
+    }
+    return [{ id, name, design: { ...resizeLabel(loaded.design, labelSize), templateId: id } }];
+  });
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
@@ -230,5 +283,6 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
   // Only for the product's own bottle: the standard bottle is a fallback, not a choice.
   const collarAllowed = bottle !== null && input.collar?.trim() === 'true';
   const labelSize = shopLabelSize(input, warnings);
-  return { language, bottle, collarAllowed, labelSize, labelOrder, warnings };
+  const templates = shopTemplates(input.templatesJson, labelSize, warnings);
+  return { language, bottle, collarAllowed, labelSize, templates, labelOrder, warnings };
 }
