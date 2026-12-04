@@ -118,7 +118,7 @@ describe('font faces for the embedded app', () => {
     await Promise.all([prepare([spec]), prepare([spec])]);
     await prepare([spec]);
     expect(loads).toBe(1);
-    expect(added).toEqual(['WLD Great Vibes url(data:font/ttf;base64,GreatVibes-Regular.ttf)']);
+    expect(added).toEqual(['WLD Great Vibes url(data:font/ttf;base64,GreatVibes-Regular.woff2)']);
   });
 
   it('rejects rules without a family or a file', () => {

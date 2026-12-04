@@ -13,18 +13,27 @@ export const MIGRATIONS: Migrations = {
   2: (raw) => ({
     ...raw,
     elements: Array.isArray(raw.elements)
-      ? raw.elements.map((element: unknown) => withLetterSpacing(element))
+      ? raw.elements.map((element: unknown) => withTextStyle(element, { letterSpacingEm: 0 }))
       : raw.elements,
   }),
+  // Version 4 added curved text: older texts are straight.
+  3: (raw) => ({
+    ...raw,
+    elements: Array.isArray(raw.elements)
+      ? raw.elements.map((element: unknown) => withTextStyle(element, { curveDeg: 0 }))
+      : raw.elements,
+  }),
+  // Version 5 added graphics from the built-in library: older designs have none.
+  4: (raw) => raw,
 };
 
 const isRecord = (value: unknown): value is RawDesign =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A text element with letter spacing 0; anything else (also broken data) unchanged. */
-function withLetterSpacing(element: unknown): unknown {
+/** A text element with these style fields added; anything else (also broken data) unchanged. */
+function withTextStyle(element: unknown, fields: RawDesign): unknown {
   if (!isRecord(element) || element.type !== 'text' || !isRecord(element.style)) return element;
-  return { ...element, style: { ...element.style, letterSpacingEm: 0 } };
+  return { ...element, style: { ...element.style, ...fields } };
 }
 
 /** Upgrades raw design data from `fromVersion` to `toVersion`, one step at a time. */

@@ -39,7 +39,7 @@ async function rasterize(
 ): Promise<RasterImage | null> {
   const element = design.elements.find((candidate) => candidate.id === item.elementId);
   if (!element) return null;
-  if (item.kind === 'text') {
+  if (item.kind === 'text' || item.kind === 'graphic') {
     return {
       format: 'png',
       bytes: await canvasBytes(

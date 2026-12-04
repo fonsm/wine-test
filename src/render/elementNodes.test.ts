@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadGraphicSvg } from '../graphics/load';
 import { sampleDesign } from '../model/testing/fixtures';
 import type { DesignElement, ShapeElement } from '../model/schema';
 import { pointsToMm } from '../editor/units';
@@ -104,6 +105,32 @@ describe('elementNode', () => {
     },
   );
 
+  it('a curved text runs along an arc, on one line, with the same font, colour and spacing', () => {
+    const title = element('title');
+    if (title.type !== 'text') throw new Error('expected text');
+    const curved = {
+      ...title,
+      text: 'Weingut\nSonnenhang',
+      style: { ...title.style, curveDeg: 120, letterSpacingEm: 0.1 },
+    };
+    const node = elementNode(curved, sampleDesign(), PX_PER_MM, () => null);
+    if (node?.kind !== 'textPath')
+      throw new Error(`expected a text path, got ${String(node?.kind)}`);
+    const fontSize = pointsToMm(18) * PX_PER_MM;
+    expect(node.config).toMatchObject({
+      text: 'Weingut Sonnenhang',
+      fontFamily: 'serif',
+      fontSize,
+      fontStyle: 'italic bold',
+      fill: '#1a1a1aff',
+      align: 'center',
+      letterSpacing: 0.1 * fontSize,
+      textBaseline: 'alphabetic',
+      listening: false,
+    });
+    expect(node.config.data).toMatch(/^M /);
+  });
+
   it('describes an image once it is decoded, and nothing before', () => {
     const logo = element('logo');
     const design = sampleDesign();
@@ -161,6 +188,48 @@ describe('elementNode', () => {
     expect(node).toEqual({
       kind: 'line',
       config: { points: [0, 220, 320, 220], stroke: '#ff0000', strokeWidth: 1, listening: false },
+    });
+  });
+});
+
+describe('elementNode of a graphic', () => {
+  const graphic = {
+    id: 'g',
+    type: 'graphic',
+    x: 0,
+    y: 0,
+    width: 20,
+    height: 10,
+    rotation: 0,
+    opacity: 1,
+    graphicId: 'lucide-wine',
+    style: { color: '#6b1d2f', fit: 'contain' },
+  } as DesignElement;
+
+  it('draws nothing until the graphic and its picture are loaded', async () => {
+    expect(elementNode(graphic, sampleDesign(), PX_PER_MM, () => null)).toBeNull();
+    await loadGraphicSvg('lucide-wine');
+    expect(elementNode(graphic, sampleDesign(), PX_PER_MM, () => null)).toBeNull();
+  });
+
+  it('draws the picture in its colour, fitted into the box', async () => {
+    await loadGraphicSvg('lucide-wine');
+    const picture = { naturalWidth: 24, naturalHeight: 24 } as HTMLImageElement;
+    const urls: string[] = [];
+    const node = elementNode(graphic, sampleDesign(), PX_PER_MM, (url) => {
+      urls.push(url);
+      return picture;
+    });
+    expect(decodeURIComponent(urls[0] ?? '')).toContain('stroke="#6b1d2f"');
+    expect(node).toMatchObject({
+      kind: 'image',
+      config: {
+        image: picture,
+        x: 5 * PX_PER_MM,
+        y: 0,
+        width: 10 * PX_PER_MM,
+        height: 10 * PX_PER_MM,
+      },
     });
   });
 });

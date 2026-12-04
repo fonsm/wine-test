@@ -34,6 +34,8 @@ test('"Licences" shows the notices of the shipped libraries and fonts', async ({
     /^pdf-lib \d+\.\d+\.\d+ \(MIT\)$/m,
     /^konva \d+\.\d+\.\d+ \(MIT\)$/m,
     /^Inter \(font\)$/m,
+    /^Twemoji \(graphics\)$/m,
+    /^Lucide icons \(graphics\)$/m,
     /SIL OPEN FONT LICENSE/,
     /Permission is hereby granted, free of charge/,
   ]) {

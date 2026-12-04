@@ -1,12 +1,15 @@
 import { useId, type Ref } from 'react';
+import { graphicInfo } from '../graphics/library';
 import { useT } from '../i18n/I18nContext';
 import { FONTS, type FontInfo } from '../fonts/fonts';
 
 const FONT_GROUPS: readonly FontInfo['fallback'][] = ['serif', 'sans-serif', 'cursive'];
 import {
+  MAX_CURVE_DEG,
   MAX_LETTER_SPACING_EM,
   MIN_LETTER_SPACING_EM,
   type DesignElement,
+  type GraphicElement,
   type TextElement,
 } from '../model/schema';
 import { NumberField } from './NumberField';
@@ -17,6 +20,8 @@ interface PropertiesPanelProps {
   /** `merge`: typing into a field becomes one undo step. */
   onChange: (patch: ElementPatch, merge: boolean) => void;
   onReorder: (direction: LayerDirection) => void;
+  /** "Use as background", for graphics and images. */
+  onMakeBackground: () => void;
   textFieldRef: Ref<HTMLTextAreaElement>;
 }
 
@@ -24,6 +29,7 @@ export function PropertiesPanel({
   element,
   onChange,
   onReorder,
+  onMakeBackground,
   textFieldRef,
 }: PropertiesPanelProps) {
   const t = useT();
@@ -38,6 +44,12 @@ export function PropertiesPanel({
         <div key={element.id} className="editor-fields">
           {element.type === 'text' && (
             <TextFields element={element} onChange={onChange} textFieldRef={textFieldRef} />
+          )}
+          {element.type === 'graphic' && <GraphicFields element={element} onChange={onChange} />}
+          {(element.type === 'graphic' || element.type === 'image') && (
+            <button type="button" className="editor-wide-button" onClick={onMakeBackground}>
+              {t('editor:useAsBackground')}
+            </button>
           )}
           <div className="editor-grid">
             <NumberField
@@ -113,7 +125,13 @@ function TextFields({
   textFieldRef: Ref<HTMLTextAreaElement>;
 }) {
   const t = useT();
-  const ids = { text: useId(), font: useId(), color: useId(), align: useId() };
+  const ids = {
+    text: useId(),
+    font: useId(),
+    color: useId(),
+    align: useId(),
+    curveHint: useId(),
+  };
   const { style } = element;
   const setStyle = (patch: Partial<TextElement['style']>, merge = false) => {
     onChange({ style: patch }, merge);
@@ -181,6 +199,17 @@ function TextFields({
               setStyle({ letterSpacingEm }, true);
           }}
         />
+        <NumberField
+          label={t('editor:fields.curve')}
+          value={style.curveDeg}
+          step={15}
+          min={-MAX_CURVE_DEG}
+          max={MAX_CURVE_DEG}
+          describedBy={style.curveDeg !== 0 ? ids.curveHint : undefined}
+          onCommit={(curveDeg) => {
+            if (Math.abs(curveDeg) <= MAX_CURVE_DEG) setStyle({ curveDeg }, true);
+          }}
+        />
         <div className="editor-field">
           <label htmlFor={ids.color}>{t('editor:fields.color')}</label>
           <input
@@ -209,6 +238,11 @@ function TextFields({
           </select>
         </div>
       </div>
+      {style.curveDeg !== 0 && (
+        <p id={ids.curveHint} className="editor-hint">
+          {t('editor:curveHint')}
+        </p>
+      )}
       <div className="editor-checks">
         <label>
           <input
@@ -232,5 +266,32 @@ function TextFields({
         </label>
       </div>
     </>
+  );
+}
+
+/** A graphic's colour, for one-colour graphics (multi-colour ones keep their own colours). */
+function GraphicFields({
+  element,
+  onChange,
+}: {
+  element: GraphicElement;
+  onChange: PropertiesPanelProps['onChange'];
+}) {
+  const t = useT();
+  const colorId = useId();
+  const graphic = graphicInfo(element.graphicId);
+  if (graphic?.colors !== 'one') return null;
+  return (
+    <div className="editor-field">
+      <label htmlFor={colorId}>{t('editor:fields.color')}</label>
+      <input
+        id={colorId}
+        type="color"
+        value={(element.style.color ?? graphic.defaultColor ?? '#000000').slice(0, 7)}
+        onChange={(event) => {
+          onChange({ graphicStyle: { color: event.target.value } }, true);
+        }}
+      />
+    </div>
   );
 }

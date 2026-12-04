@@ -3,6 +3,8 @@
 import type Konva from 'konva';
 import { pointsToMm } from '../editor/units';
 import { cssFontFamily } from '../fonts/fonts';
+import { curvedTextPath } from './curve';
+import { graphicImageUrl } from '../graphics/load';
 import type { Design, DesignElement } from '../model/schema';
 
 /** Paper colour behind all elements. */
@@ -10,6 +12,7 @@ export const PAPER_COLOR = '#ffffff';
 
 export type ElementNode =
   | { kind: 'text'; config: Konva.TextConfig }
+  | { kind: 'textPath'; config: Konva.TextPathConfig }
   | { kind: 'image'; config: Konva.ImageConfig }
   | { kind: 'rect'; config: Konva.RectConfig }
   | { kind: 'ellipse'; config: Konva.EllipseConfig }
@@ -84,6 +87,24 @@ export function elementNode(
       const { style } = element;
       const fontSize = pointsToMm(style.fontSizePt) * pxPerMm;
       const letterSpacing = style.letterSpacingEm * fontSize;
+      if (style.curveDeg !== 0) {
+        return {
+          kind: 'textPath',
+          config: {
+            data: curvedTextPath({ width, height, curveDeg: style.curveDeg, fontSize }).data,
+            // A curved text is one line.
+            text: element.text.replace(/\s*\n\s*/g, ' '),
+            fontFamily: cssFontFamily(style.fontFamily),
+            fontSize,
+            fontStyle: konvaFontStyle(style.fontStyle, style.fontWeight),
+            align: style.align,
+            fill: style.color,
+            letterSpacing,
+            textBaseline: 'alphabetic',
+            listening: false,
+          },
+        };
+      }
       return {
         kind: 'text',
         config: {
@@ -124,6 +145,29 @@ export function elementNode(
         height,
       );
       return { kind: 'image', config: { image, ...placement, listening: false } };
+    }
+    case 'graphic': {
+      const url = graphicImageUrl(element);
+      const image = url ? lookupImage(url) : null;
+      if (!image) return null;
+      const placement = imagePlacement(
+        element.style.fit,
+        image.naturalWidth,
+        image.naturalHeight,
+        width,
+        height,
+      );
+      return {
+        kind: 'image',
+        config: {
+          image,
+          x: placement.x,
+          y: placement.y,
+          width: placement.width,
+          height: placement.height,
+          listening: false,
+        },
+      };
     }
     case 'shape': {
       const { style } = element;

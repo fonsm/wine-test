@@ -4,7 +4,9 @@ import { JPEG_DATA_URL, PNG_DATA_URL, sampleDesign } from '../model/testing/fixt
 import {
   MIN_ELEMENT_SIZE_MM,
   NEW_IMAGE_MAX_FRACTION,
+  addGraphicElement,
   addImageElement,
+  makeBackground,
   addTextElement,
   deleteElement,
   normalizeRotation,
@@ -261,5 +263,127 @@ describe('resizeLabel', () => {
     expect(resizeLabel(design, { widthMm: 90, heightMm: 120 })).toBe(design);
     expect(resizeLabel(design, { widthMm: 10, heightMm: 120 })).toBe(design);
     expect(resizeLabel(design, { widthMm: 90, heightMm: Number.NaN })).toBe(design);
+  });
+});
+
+describe('addGraphicElement (from the graphics library)', () => {
+  const object = {
+    id: 'grapes',
+    category: 'nature',
+    colors: 'one',
+    placement: 'object',
+    defaultColor: '#6b1d2f',
+  } as const;
+  const frame = {
+    id: 'frame-classic',
+    category: 'frames',
+    colors: 'one',
+    placement: 'frame',
+    defaultColor: '#8a6d3b',
+  } as const;
+  const background = {
+    id: 'background-pinstripe',
+    category: 'backgrounds',
+    colors: 'one',
+    placement: 'background',
+    defaultColor: '#e6dccb',
+  } as const;
+  const emoji = {
+    id: 'twemoji-monkey',
+    category: 'nature',
+    colors: 'multi',
+    placement: 'object',
+  } as const;
+  // An empty label with one shape on it.
+  const label = () => ({
+    ...createEmptyDesign(),
+    elements: sampleDesign()
+      .elements.filter((element) => element.type === 'shape')
+      .slice(0, 1),
+  });
+
+  it('puts an object in the middle, 40 % of the label wide, keeping its proportions', () => {
+    const design = addGraphicElement(label(), { elementId: 'g', graphic: object, aspect: 0.8 });
+    valid(design);
+    expect(byId(design, 'g')).toMatchObject({
+      type: 'graphic',
+      graphicId: 'grapes',
+      width: 36,
+      height: 45,
+      x: 27,
+      y: 37.5,
+      style: { color: '#6b1d2f', fit: 'contain' },
+    });
+    expect(ids(design).at(-1)).toBe('g');
+  });
+
+  it('puts it where it was dropped, inside the label', () => {
+    const design = addGraphicElement(label(), {
+      elementId: 'g',
+      graphic: object,
+      aspect: 1,
+      at: { x: 20, y: 30 },
+    });
+    expect(byId(design, 'g')).toMatchObject({ x: 2, y: 12, width: 36, height: 36 });
+    const corner = addGraphicElement(label(), {
+      elementId: 'g',
+      graphic: object,
+      aspect: 1,
+      at: { x: 0, y: 200 },
+    });
+    expect(byId(corner, 'g')).toMatchObject({ x: 0, y: 84 });
+  });
+
+  it('keeps a tall object inside the label', () => {
+    const design = addGraphicElement(label(), { elementId: 'g', graphic: object, aspect: 0.2 });
+    expect(byId(design, 'g').height).toBeCloseTo(96);
+    expect(byId(design, 'g').width).toBeCloseTo(19.2);
+  });
+
+  it('fits a frame inside the safe margin, stretched to the label', () => {
+    const design = addGraphicElement(label(), { elementId: 'g', graphic: frame, aspect: 0.7 });
+    expect(byId(design, 'g')).toMatchObject({
+      x: 3,
+      y: 3,
+      width: 84,
+      height: 114,
+      style: { fit: 'stretch' },
+    });
+  });
+
+  it('lays a background over the whole label with bleed, behind everything', () => {
+    const design = addGraphicElement(label(), {
+      elementId: 'g',
+      graphic: background,
+      aspect: 0.76,
+    });
+    expect(byId(design, 'g')).toMatchObject({
+      x: -3,
+      y: -3,
+      width: 96,
+      height: 126,
+      style: { fit: 'stretch' },
+    });
+    expect(ids(design)[0]).toBe('g');
+  });
+
+  it('keeps the own colours of a multi-colour graphic', () => {
+    const design = addGraphicElement(label(), { elementId: 'g', graphic: emoji, aspect: 1 });
+    expect(byId(design, 'g')).toMatchObject({ style: { color: null, fit: 'contain' } });
+  });
+});
+
+describe('makeBackground ("Use as background")', () => {
+  it('stretches an element over the label with bleed, straight, and sends it to the back', () => {
+    const design = makeBackground(sampleDesign(), 'logo');
+    valid(design);
+    expect(ids(design)[0]).toBe('logo');
+    expect(byId(design, 'logo')).toMatchObject({
+      x: -3,
+      y: -3,
+      width: 96,
+      height: 126,
+      rotation: 0,
+    });
   });
 });

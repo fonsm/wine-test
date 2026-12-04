@@ -1,5 +1,6 @@
-// The label design data model and its saved-file format (schema version 3; version 2 added the
-// collar label, version 3 letter spacing, see migrate.ts).
+// The label design data model and its saved-file format (schema version 5; version 2 added the
+// collar label, version 3 letter spacing, version 4 curved text, version 5 graphics from the
+// built-in library, see migrate.ts).
 //
 // Units and geometry (decided with the project owner, see README.md):
 // - All lengths are millimetres. Pixels are derived only for display and export.
@@ -19,11 +20,14 @@ import {
 import { detectImageType } from '../upload/sniff';
 
 export const DESIGN_FILE_FORMAT = 'dl-school-wine-label';
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 /** Letter spacing range: slightly tighter than normal, up to one letter's height apart. */
 export const MIN_LETTER_SPACING_EM = -0.2;
 export const MAX_LETTER_SPACING_EM = 1;
+
+/** Curved text: the angle of the arc, negative bends downward; 360 is a full circle. */
+export const MAX_CURVE_DEG = 360;
 
 /** The collar label when the shopper has not switched it on. */
 export const COLLAR_OFF = { enabled: false, text: '', background: '#ffffff' } as const;
@@ -88,6 +92,8 @@ export const textElementSchema = z.strictObject({
     lineHeight: z.number().gt(0).max(10),
     /** Extra space after each letter, as a share of the font size (0.1 = 10 %). */
     letterSpacingEm: z.number().min(MIN_LETTER_SPACING_EM).max(MAX_LETTER_SPACING_EM),
+    /** 0: straight. Otherwise one line on a circle arc of this angle (src/render/curve.ts). */
+    curveDeg: z.number().min(-MAX_CURVE_DEG).max(MAX_CURVE_DEG),
   }),
 });
 
@@ -112,10 +118,25 @@ export const shapeElementSchema = z.strictObject({
   }),
 });
 
+/**
+ * A drawing from the built-in graphics library (src/graphics), by its id: never SVG content.
+ * `color` is the colour of a one-colour graphic; null keeps a graphic's own colours.
+ */
+export const graphicElementSchema = z.strictObject({
+  ...elementBase,
+  type: z.literal('graphic'),
+  graphicId: slug,
+  style: z.strictObject({
+    color: color.nullable(),
+    fit: z.enum(['contain', 'stretch']),
+  }),
+});
+
 export const elementSchema = z.discriminatedUnion('type', [
   textElementSchema,
   imageElementSchema,
   shapeElementSchema,
+  graphicElementSchema,
 ]);
 
 export const designSchema = z
@@ -170,6 +191,7 @@ export type DesignElement = Design['elements'][number];
 export type TextElement = z.infer<typeof textElementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
 export type ShapeElement = z.infer<typeof shapeElementSchema>;
+export type GraphicElement = z.infer<typeof graphicElementSchema>;
 
 export function createEmptyDesign(): Design {
   return {

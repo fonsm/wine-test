@@ -1,10 +1,8 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useId, useRef } from 'react';
 import { DEFAULT_FONT_FAMILY } from '../fonts/fonts';
 import { useT } from '../i18n/I18nContext';
 import type { LabelSize } from '../print/geometry';
 import { SaveLabelPanel, type LabelSave } from '../embed/SaveLabelPanel';
-import { ExportPanel } from '../export/ExportPanel';
-import { DesignFileControls } from '../model/DesignFileControls';
 import { bottleShape, templateDesign } from '../templates/catalog';
 import { CollarPanel } from './CollarPanel';
 import { GalleryPanel } from '../templates/GalleryPanel';
@@ -12,15 +10,31 @@ import { UploadField } from '../upload/UploadField';
 import type { CleanImage } from '../upload/types';
 import './editor.css';
 import { blobToDataUrl, newId } from './ids';
+import { LazyGraphicsPanel } from '../graphics/LazyGraphicsPanel';
+import { graphicAspect, loadGraphicSvg } from '../graphics/load';
 import { LabelCanvas } from './LabelCanvas';
 import { resizeLabel } from './operations';
-import { LabelSizePanel } from './LabelSizePanel';
-import { LicencesButton } from './LicencesButton';
 import { LayersPanel } from './LayersPanel';
 import type { ElementPatch } from './operations';
 import { PropertiesPanel } from './PropertiesPanel';
 import { canRedo, canUndo, selectedElement, type EditorState } from './state';
 import type { EditorDispatch } from './useEditorState';
+
+// The print download and the label size are only in the workshop (never in the shop or the
+// admin page): loaded when they are shown.
+const ExportPanel = lazy(() =>
+  import('../export/ExportPanel').then((module) => ({ default: module.ExportPanel })),
+);
+const LabelSizePanel = lazy(() =>
+  import('./LabelSizePanel').then((module) => ({ default: module.LabelSizePanel })),
+);
+// The end of the side panel (design file, licences): loaded right after the editor.
+const DesignFileControls = lazy(() =>
+  import('../model/DesignFileControls').then((module) => ({ default: module.DesignFileControls })),
+);
+const LicencesButton = lazy(() =>
+  import('./LicencesButton').then((module) => ({ default: module.LicencesButton })),
+);
 
 const NUDGE_MM = 1;
 const NUDGE_LARGE_MM = 10;
@@ -122,6 +136,20 @@ export function Editor({
     event.preventDefault();
   }
 
+  /** Adds a graphic from the library, once its file is loaded (its size gives its proportions). */
+  function addGraphic(graphicId: string, at?: { x: number; y: number }) {
+    void loadGraphicSvg(graphicId).then((svg) => {
+      if (!svg) return;
+      dispatch({
+        type: 'addGraphic',
+        elementId: newId(),
+        graphicId,
+        aspect: graphicAspect(svg),
+        at,
+      });
+    });
+  }
+
   return (
     // Keyboard shortcuts for everything inside the editor (they bubble up to here).
     // The order of the parts is the focus order; it matches the layout (see editor.css).
@@ -202,6 +230,9 @@ export function Editor({
             // Wait for the panel to show this element's text field.
             requestAnimationFrame(() => textFieldRef.current?.focus());
           }}
+          onDropGraphic={(graphicId, at) => {
+            addGraphic(graphicId, at);
+          }}
         />
         <p id={helpId} className="editor-hint">
           {t('editor:canvasHelp')}
@@ -234,13 +265,20 @@ export function Editor({
                 }
           }
         />
+        <LazyGraphicsPanel
+          onAdd={(graphicId) => {
+            addGraphic(graphicId);
+          }}
+        />
         {!fixedLabelSize && (
-          <LabelSizePanel
-            size={design.labelSize}
-            onChange={(size, merge) => {
-              dispatch({ type: 'resizeLabel', size, merge });
-            }}
-          />
+          <Suspense fallback={null}>
+            <LabelSizePanel
+              size={design.labelSize}
+              onChange={(size, merge) => {
+                dispatch({ type: 'resizeLabel', size, merge });
+              }}
+            />
+          </Suspense>
         )}
         {collarAllowed && bottleShape(design.bottleId).collar && (
           <CollarPanel
@@ -255,6 +293,9 @@ export function Editor({
         )}
         <PropertiesPanel
           element={selected}
+          onMakeBackground={() => {
+            if (selected) dispatch({ type: 'makeBackground', id: selected.id });
+          }}
           textFieldRef={textFieldRef}
           onChange={update}
           onReorder={(direction) => {
@@ -262,20 +303,26 @@ export function Editor({
           }}
         />
         {labelSave && <SaveLabelPanel design={design} save={labelSave} />}
-        {printDownload && <ExportPanel design={design} />}
-        <DesignFileControls
-          design={design}
-          onLoad={(loaded) => {
-            // A fixed bottle and label size (the shop's product) stay, whatever the file was made
-            // for.
-            const kept = fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded;
-            dispatch({
-              type: 'load',
-              design: fixedLabelSize ? resizeLabel(kept, fixedLabelSize) : kept,
-            });
-          }}
-        />
-        <LicencesButton />
+        {printDownload && (
+          <Suspense fallback={null}>
+            <ExportPanel design={design} />
+          </Suspense>
+        )}
+        <Suspense fallback={null}>
+          <DesignFileControls
+            design={design}
+            onLoad={(loaded) => {
+              // A fixed bottle and label size (the shop's product) stay, whatever the file was made
+              // for.
+              const kept = fixedBottle ? { ...loaded, bottleId: design.bottleId } : loaded;
+              dispatch({
+                type: 'load',
+                design: fixedLabelSize ? resizeLabel(kept, fixedLabelSize) : kept,
+              });
+            }}
+          />
+          <LicencesButton />
+        </Suspense>
       </div>
     </div>
   );

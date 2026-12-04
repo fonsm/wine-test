@@ -54,6 +54,8 @@ interface PlacedBase {
 
 export type PlacedItem =
   | (PlacedBase & { kind: 'text'; pixelWidth: number; pixelHeight: number })
+  /** A library graphic: drawn as a sharp picture, like text. */
+  | (PlacedBase & { kind: 'graphic'; pixelWidth: number; pixelHeight: number })
   | (PlacedBase & {
       kind: 'image';
       assetId: string;
@@ -205,6 +207,15 @@ export function planLabelExport(
       }
       case 'shape':
         items.push({ ...base, kind: 'shape', box: whole, element });
+        break;
+      case 'graphic':
+        items.push({
+          ...base,
+          kind: 'graphic',
+          box: whole,
+          pixelWidth: mmToPx(element.width, TEXT_EXPORT_DPI),
+          pixelHeight: mmToPx(element.height, TEXT_EXPORT_DPI),
+        });
         break;
     }
   }
