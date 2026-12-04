@@ -63,6 +63,7 @@ export function sampleDesign(): Design {
           align: 'center',
           lineHeight: 1.2,
           letterSpacingEm: 0,
+          curveDeg: 0,
         },
       },
       {

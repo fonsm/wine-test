@@ -22,6 +22,7 @@ const NEW_TEXT_STYLE: Omit<TextElement['style'], 'fontFamily'> = {
   align: 'center',
   lineHeight: 1.2,
   letterSpacingEm: 0,
+  curveDeg: 0,
 };
 
 export type LayerDirection = 'forward' | 'backward' | 'front' | 'back';

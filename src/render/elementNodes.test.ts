@@ -104,6 +104,32 @@ describe('elementNode', () => {
     },
   );
 
+  it('a curved text runs along an arc, on one line, with the same font, colour and spacing', () => {
+    const title = element('title');
+    if (title.type !== 'text') throw new Error('expected text');
+    const curved = {
+      ...title,
+      text: 'Weingut\nSonnenhang',
+      style: { ...title.style, curveDeg: 120, letterSpacingEm: 0.1 },
+    };
+    const node = elementNode(curved, sampleDesign(), PX_PER_MM, () => null);
+    if (node?.kind !== 'textPath')
+      throw new Error(`expected a text path, got ${String(node?.kind)}`);
+    const fontSize = pointsToMm(18) * PX_PER_MM;
+    expect(node.config).toMatchObject({
+      text: 'Weingut Sonnenhang',
+      fontFamily: 'serif',
+      fontSize,
+      fontStyle: 'italic bold',
+      fill: '#1a1a1aff',
+      align: 'center',
+      letterSpacing: 0.1 * fontSize,
+      textBaseline: 'alphabetic',
+      listening: false,
+    });
+    expect(node.config.data).toMatch(/^M /);
+  });
+
   it('describes an image once it is decoded, and nothing before', () => {
     const logo = element('logo');
     const design = sampleDesign();

@@ -4,6 +4,7 @@ import { FONTS, type FontInfo } from '../fonts/fonts';
 
 const FONT_GROUPS: readonly FontInfo['fallback'][] = ['serif', 'sans-serif', 'cursive'];
 import {
+  MAX_CURVE_DEG,
   MAX_LETTER_SPACING_EM,
   MIN_LETTER_SPACING_EM,
   type DesignElement,
@@ -113,7 +114,13 @@ function TextFields({
   textFieldRef: Ref<HTMLTextAreaElement>;
 }) {
   const t = useT();
-  const ids = { text: useId(), font: useId(), color: useId(), align: useId() };
+  const ids = {
+    text: useId(),
+    font: useId(),
+    color: useId(),
+    align: useId(),
+    curveHint: useId(),
+  };
   const { style } = element;
   const setStyle = (patch: Partial<TextElement['style']>, merge = false) => {
     onChange({ style: patch }, merge);
@@ -181,6 +188,17 @@ function TextFields({
               setStyle({ letterSpacingEm }, true);
           }}
         />
+        <NumberField
+          label={t('editor:fields.curve')}
+          value={style.curveDeg}
+          step={15}
+          min={-MAX_CURVE_DEG}
+          max={MAX_CURVE_DEG}
+          describedBy={style.curveDeg !== 0 ? ids.curveHint : undefined}
+          onCommit={(curveDeg) => {
+            if (Math.abs(curveDeg) <= MAX_CURVE_DEG) setStyle({ curveDeg }, true);
+          }}
+        />
         <div className="editor-field">
           <label htmlFor={ids.color}>{t('editor:fields.color')}</label>
           <input
@@ -209,6 +227,11 @@ function TextFields({
           </select>
         </div>
       </div>
+      {style.curveDeg !== 0 && (
+        <p id={ids.curveHint} className="editor-hint">
+          {t('editor:curveHint')}
+        </p>
+      )}
       <div className="editor-checks">
         <label>
           <input

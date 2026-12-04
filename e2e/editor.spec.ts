@@ -276,3 +276,18 @@ test('every font in the font list loads and draws (no fallback font)', async ({ 
   // Grouped, so the list stays easy to scan.
   await expect(field(page, 'font').locator('optgroup')).toHaveCount(3);
 });
+
+test('a curve bends a text on the label, on one line, and undo takes it back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: t('editor:addText') }).click();
+  await field(page, 'text').fill('WEINGUT SONNENHANG');
+  const canvas = page.getByTestId('label-canvas');
+  const before = await screenshotBytes(canvas);
+  await expect(page.getByText(t('editor:curveHint'))).toBeHidden();
+  await field(page, 'curve').fill('120');
+  await field(page, 'curve').press('Tab');
+  await expect.poll(async () => sameBytes(await screenshotBytes(canvas), before)).toBe(false);
+  await expect(page.getByText(t('editor:curveHint'))).toBeVisible();
+  await page.getByRole('button', { name: t('editor:undo') }).click();
+  await expect(field(page, 'curve')).toHaveValue('0');
+});
