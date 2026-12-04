@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_GRAPHQL_URL, AdminApiError, adminQuery, listBottles } from './api';
+import {
+  ADMIN_GRAPHQL_URL,
+  AdminApiError,
+  MAX_TEMPLATE_BYTES,
+  TemplateTooLargeError,
+  adminQuery,
+  createTemplate,
+  listBottles,
+  loadTemplates,
+  saveTemplate,
+  setBottleTemplates,
+  templateBytes,
+} from './api';
 
 type Call = { url: string; init: RequestInit | undefined };
 
@@ -95,6 +107,7 @@ describe("listBottles (the shop's Bottle entries, for the template editor)", () 
         name: 'Schlegel olive',
         shape: 'schlegel-750',
         labelSize: { widthMm: 90, heightMm: 120 },
+        templateIds: [],
       },
       {
         id: 'gid://shopify/Metaobject/2',
@@ -102,6 +115,7 @@ describe("listBottles (the shop's Bottle entries, for the template editor)", () 
         name: 'Champagne',
         shape: 'champagne-750',
         labelSize: null,
+        templateIds: [],
       },
     ]);
     expect(sent(calls[1]).variables).toEqual({ type: 'bottle' });
@@ -110,5 +124,172 @@ describe("listBottles (the shop's Bottle entries, for the template editor)", () 
   it('says so when the shop has no Bottle definition', async () => {
     const { fetch } = fakeFetch({ data: { metaobjectDefinitions: { nodes: [] } } });
     await expect(listBottles(fetch)).rejects.toThrow(/Bottle/);
+  });
+});
+
+describe('the template editor: reading and writing label templates', () => {
+  const definitions = {
+    data: {
+      metaobjectDefinitions: {
+        nodes: [
+          { type: 'bottle', name: 'Bottle' },
+          { type: 'label_template', name: 'Label template' },
+        ],
+      },
+    },
+  };
+  const design = { format: 'dl-school-wine-label', schemaVersion: 2, elements: [] };
+
+  it("reads a bottle's linked templates, with their name and design", async () => {
+    const { fetch, calls } = fakeFetch({
+      data: {
+        nodes: [
+          {
+            id: 'gid://shopify/Metaobject/10',
+            handle: 'gold-classic',
+            fields: [
+              { key: 'name', value: 'Gold classic' },
+              { key: 'design', value: JSON.stringify(design) },
+            ],
+          },
+          null,
+        ],
+      },
+    });
+    const templates = await loadTemplates(
+      ['gid://shopify/Metaobject/10', 'gid://shopify/Metaobject/99'],
+      fetch,
+    );
+    expect(templates).toEqual([
+      { id: 'gid://shopify/Metaobject/10', handle: 'gold-classic', name: 'Gold classic', design },
+    ]);
+    expect(sent(calls[0]).variables).toEqual({
+      ids: ['gid://shopify/Metaobject/10', 'gid://shopify/Metaobject/99'],
+    });
+  });
+
+  it('reads no templates without any ids, without asking Shopify', async () => {
+    const { fetch, calls } = fakeFetch();
+    expect(await loadTemplates([], fetch)).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lists a bottle's linked template ids from its `templates` field", async () => {
+    const { fetch } = fakeFetch(definitions, {
+      data: {
+        metaobjects: {
+          nodes: [
+            {
+              id: 'gid://shopify/Metaobject/1',
+              handle: 'schlegel',
+              displayName: 'Schlegel',
+              fields: [
+                { key: 'shape', value: 'schlegel-750' },
+                { key: 'templates', value: '["gid://shopify/Metaobject/10"]' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const [bottle] = await listBottles(fetch);
+    expect(bottle?.templateIds).toEqual(['gid://shopify/Metaobject/10']);
+  });
+
+  it("saves a template's name and design", async () => {
+    const { fetch, calls } = fakeFetch({
+      data: {
+        metaobjectUpdate: { metaobject: { id: 'gid://shopify/Metaobject/10' }, userErrors: [] },
+      },
+    });
+    await saveTemplate('gid://shopify/Metaobject/10', 'Gold', design, fetch);
+    expect(sent(calls[0]).variables).toEqual({
+      id: 'gid://shopify/Metaobject/10',
+      metaobject: {
+        fields: [
+          { key: 'name', value: 'Gold' },
+          { key: 'design', value: JSON.stringify(design) },
+        ],
+      },
+    });
+  });
+
+  it("reports Shopify's own errors when saving (for example a field that is too long)", async () => {
+    const { fetch } = fakeFetch({
+      data: {
+        metaobjectUpdate: { metaobject: null, userErrors: [{ message: 'Value is too long' }] },
+      },
+    });
+    await expect(
+      saveTemplate('gid://shopify/Metaobject/10', 'Gold', design, fetch),
+    ).rejects.toThrow(/too long/);
+  });
+
+  it('refuses a design larger than a JSON field holds, before sending it', async () => {
+    const { fetch, calls } = fakeFetch();
+    const big = { ...design, note: 'x'.repeat(MAX_TEMPLATE_BYTES) };
+    await expect(saveTemplate('gid://shopify/Metaobject/10', 'Big', big, fetch)).rejects.toThrow(
+      TemplateTooLargeError,
+    );
+    expect(calls).toHaveLength(0);
+    expect(templateBytes(design)).toBeLessThan(MAX_TEMPLATE_BYTES);
+  });
+
+  it('creates a template and links it to the bottle, after the ones it has', async () => {
+    const { fetch, calls } = fakeFetch(
+      definitions,
+      {
+        data: {
+          metaobjectCreate: { metaobject: { id: 'gid://shopify/Metaobject/11' }, userErrors: [] },
+        },
+      },
+      {
+        data: {
+          metaobjectUpdate: { metaobject: { id: 'gid://shopify/Metaobject/1' }, userErrors: [] },
+        },
+      },
+    );
+    const id = await createTemplate(
+      { id: 'gid://shopify/Metaobject/1', templateIds: ['gid://shopify/Metaobject/10'] },
+      'New',
+      design,
+      fetch,
+    );
+    expect(id).toBe('gid://shopify/Metaobject/11');
+    expect(sent(calls[1]).variables).toEqual({
+      metaobject: {
+        type: 'label_template',
+        fields: [
+          { key: 'name', value: 'New' },
+          { key: 'design', value: JSON.stringify(design) },
+        ],
+      },
+    });
+    expect(sent(calls[2]).variables).toEqual({
+      id: 'gid://shopify/Metaobject/1',
+      metaobject: {
+        fields: [
+          {
+            key: 'templates',
+            value: JSON.stringify(['gid://shopify/Metaobject/10', 'gid://shopify/Metaobject/11']),
+          },
+        ],
+      },
+    });
+  });
+
+  it('unlinks a template from a bottle, without deleting it', async () => {
+    const { fetch, calls } = fakeFetch({
+      data: {
+        metaobjectUpdate: { metaobject: { id: 'gid://shopify/Metaobject/1' }, userErrors: [] },
+      },
+    });
+    await setBottleTemplates('gid://shopify/Metaobject/1', ['gid://shopify/Metaobject/11'], fetch);
+    expect(sent(calls[0]).query).toContain('metaobjectUpdate');
+    expect(sent(calls[0]).query).not.toContain('metaobjectDelete');
+    expect(sent(calls[0]).variables).toEqual({
+      id: 'gid://shopify/Metaobject/1',
+      metaobject: { fields: [{ key: 'templates', value: '["gid://shopify/Metaobject/11"]' }] },
+    });
   });
 });
