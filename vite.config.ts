@@ -1,8 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { thirdPartyNotices } from './scripts/notices.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), thirdPartyNotices()],
   build: {
     outDir: 'dist',
     // Keep every asset as a separate self-hosted file; nothing is fetched from elsewhere.
