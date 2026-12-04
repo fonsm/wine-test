@@ -3,17 +3,38 @@ import { MIGRATIONS, migrateDesign, type Migrations } from './migrate';
 import { CURRENT_SCHEMA_VERSION } from './schema';
 
 describe('migrateDesign', () => {
-  it('version 2 added the collar label: one step from version 1', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(2);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1']);
+  it('version 2 added the collar label, version 3 letter spacing: one step each', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(3);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2']);
   });
 
   it('a version 1 design gets the collar label, switched off', () => {
-    const upgraded = migrateDesign({ schemaVersion: 1, elements: [] }, 1);
+    const upgraded = migrateDesign({ schemaVersion: 1, elements: [] }, 1, MIGRATIONS, 2);
     expect(upgraded).toEqual({
       schemaVersion: 2,
       elements: [],
       collar: { enabled: false, text: '', background: '#ffffff' },
+    });
+  });
+
+  it('a version 2 design gets letter spacing 0 on its texts, and nothing else changes', () => {
+    const text = { id: 't', type: 'text', style: { fontFamily: 'Inter', align: 'center' } };
+    const shape = { id: 's', type: 'shape', style: { fill: '#ffffff' } };
+    const upgraded = migrateDesign({ schemaVersion: 2, elements: [text, shape] }, 2);
+    expect(upgraded).toEqual({
+      schemaVersion: 3,
+      elements: [{ ...text, style: { ...text.style, letterSpacingEm: 0 } }, shape],
+    });
+  });
+
+  it('leaves broken version 2 data for the schema to report', () => {
+    expect(migrateDesign({ schemaVersion: 2, elements: 'x' }, 2)).toEqual({
+      schemaVersion: 3,
+      elements: 'x',
+    });
+    expect(migrateDesign({ schemaVersion: 2, elements: [null, { type: 'text' }] }, 2)).toEqual({
+      schemaVersion: 3,
+      elements: [null, { type: 'text' }],
     });
   });
 

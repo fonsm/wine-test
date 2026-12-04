@@ -1,7 +1,12 @@
 import { useId, type Ref } from 'react';
 import { useT } from '../i18n/I18nContext';
 import { FONTS } from '../fonts/fonts';
-import type { DesignElement, TextElement } from '../model/schema';
+import {
+  MAX_LETTER_SPACING_EM,
+  MIN_LETTER_SPACING_EM,
+  type DesignElement,
+  type TextElement,
+} from '../model/schema';
 import { NumberField } from './NumberField';
 import type { ElementPatch, LayerDirection } from './operations';
 
@@ -153,6 +158,21 @@ function TextFields({
           min={1}
           onCommit={(fontSizePt) => {
             if (fontSizePt > 0) setStyle({ fontSizePt }, true);
+          }}
+        />
+        <NumberField
+          label={t('editor:fields.letterSpacing')}
+          value={Math.round(style.letterSpacingEm * 100)}
+          step={5}
+          min={MIN_LETTER_SPACING_EM * 100}
+          max={MAX_LETTER_SPACING_EM * 100}
+          onCommit={(percent) => {
+            const letterSpacingEm = percent / 100;
+            if (
+              letterSpacingEm >= MIN_LETTER_SPACING_EM &&
+              letterSpacingEm <= MAX_LETTER_SPACING_EM
+            )
+              setStyle({ letterSpacingEm }, true);
           }}
         />
         <div className="editor-field">

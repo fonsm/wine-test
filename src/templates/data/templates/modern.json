@@ -1,6 +1,6 @@
 {
   "format": "dl-school-wine-label",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "labelSize": {
     "widthMm": 90,
     "heightMm": 120
@@ -60,7 +60,8 @@
         "fontStyle": "normal",
         "color": "#f4efe6",
         "align": "center",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -80,7 +81,8 @@
         "fontStyle": "normal",
         "color": "#1f3a24",
         "align": "left",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -117,7 +119,8 @@
         "fontStyle": "normal",
         "color": "#1f3a24",
         "align": "left",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -137,7 +140,8 @@
         "fontStyle": "normal",
         "color": "#1f3a24",
         "align": "left",
-        "lineHeight": 1.2
+        "lineHeight": 1.2,
+        "letterSpacingEm": 0
       }
     },
     {
@@ -149,7 +153,7 @@
       "height": 12,
       "rotation": 0,
       "opacity": 1,
-      "text": "trocken\n12 % vol \u00b7 0,75 l",
+      "text": "trocken\n12 % vol · 0,75 l",
       "style": {
         "fontFamily": "Inter",
         "fontSizePt": 8,
@@ -157,7 +161,8 @@
         "fontStyle": "normal",
         "color": "#1f3a24",
         "align": "left",
-        "lineHeight": 1.4
+        "lineHeight": 1.4,
+        "letterSpacingEm": 0
       }
     }
   ],

@@ -51,6 +51,7 @@ const elements: DesignElement[] = [
       color: '#000000',
       align: 'center',
       lineHeight: 1.2,
+      letterSpacingEm: 0,
     },
   },
   {

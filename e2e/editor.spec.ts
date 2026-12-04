@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures';
 import { createI18n } from '../src/i18n';
 import { BLEED_MM, LABEL_HEIGHT_MM, LABEL_WIDTH_MM } from '../src/print/geometry';
-import { IMAGE_INPUT, chooseFile, openLayers } from './helpers';
+import { IMAGE_INPUT, chooseFile, openLayers, sameBytes, screenshotBytes } from './helpers';
 
 const { t } = createI18n('en');
 
@@ -240,4 +240,17 @@ test('label size: switch to a custom size and back, elements stay centred', asyn
   await expect(sizeSelect).toHaveValue('custom');
   await sizeSelect.selectOption(DEFAULT_PRESET);
   await expect(field(page, 'x')).toHaveValue(String(x0));
+});
+
+test('letter spacing widens a text on the label, and undo takes it back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: t('editor:addText') }).click();
+  await field(page, 'text').fill('RIESLING');
+  const canvas = page.getByTestId('label-canvas');
+  const before = await screenshotBytes(canvas);
+  await field(page, 'letterSpacing').fill('40');
+  await field(page, 'letterSpacing').press('Tab');
+  await expect.poll(async () => sameBytes(await screenshotBytes(canvas), before)).toBe(false);
+  await page.getByRole('button', { name: t('editor:undo') }).click();
+  await expect(field(page, 'letterSpacing')).toHaveValue('0');
 });

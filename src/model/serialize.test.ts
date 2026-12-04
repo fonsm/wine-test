@@ -20,10 +20,26 @@ describe('round trip', () => {
     const loaded = parseDesignJson(json);
     expect(loaded.ok).toBe(true);
     if (loaded.ok) {
-      expect(loaded.design.schemaVersion).toBe(2);
+      expect(loaded.design.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(loaded.design.collar).toEqual({ enabled: false, text: '', background: '#ffffff' });
       expect(loaded.design.elements).toEqual(rest.elements);
     }
+  });
+
+  it('opens a version 2 file (before letter spacing) with letter spacing 0', () => {
+    const design = sampleDesign();
+    const v2 = {
+      ...design,
+      schemaVersion: 2,
+      elements: design.elements.map((element) => {
+        if (element.type !== 'text') return element;
+        const style: Partial<typeof element.style> = { ...element.style };
+        delete style.letterSpacingEm;
+        return { ...element, style };
+      }),
+    };
+    const loaded = parseDesignJson(JSON.stringify(v2));
+    expect(loaded.ok && loaded.design).toEqual(design);
   });
 
   it('save then load gives an identical design', () => {

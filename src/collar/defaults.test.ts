@@ -24,6 +24,7 @@ function text(overrides: Partial<TextElement['style']> & { text?: string } = {})
       color: '#1d1a2b',
       align: 'center',
       lineHeight: 1.2,
+      letterSpacingEm: 0,
       ...style,
     },
   };

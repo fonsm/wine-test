@@ -20,6 +20,7 @@ export interface EditorMessages {
     text: string;
     font: string;
     fontSize: string;
+    letterSpacing: string;
     color: string;
     align: string;
     bold: string;
@@ -69,6 +70,7 @@ const en: EditorMessages = {
     text: 'Text',
     font: 'Font',
     fontSize: 'Size (pt)',
+    letterSpacing: 'Letter spacing (%)',
     color: 'Colour',
     align: 'Alignment',
     bold: 'Bold',
@@ -126,6 +128,7 @@ const de: EditorMessages = {
     text: 'Text',
     font: 'Schriftart',
     fontSize: 'Größe (pt)',
+    letterSpacing: 'Laufweite (%)',
     color: 'Farbe',
     align: 'Ausrichtung',
     bold: 'Fett',
