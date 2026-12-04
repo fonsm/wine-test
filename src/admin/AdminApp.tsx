@@ -1,8 +1,10 @@
-// The template editor's first screen: the shop's bottles, with their shape and label size.
-// (The proof of the admin page; editing templates follows.)
+// The template editor in the Shopify admin: the shop's bottles; a bottle's label templates;
+// one template in the designer. Everything is read from and written to the shop's metaobjects.
 import { useEffect, useId, useState } from 'react';
 import { useT } from '../i18n/I18nContext';
-import { listBottles, type AdminBottle } from './api';
+import { listBottles, type AdminBottle, type AdminTemplate } from './api';
+import { TemplateEditor } from './TemplateEditor';
+import { TemplateList } from './TemplateList';
 import './admin.css';
 
 type State =
@@ -10,10 +12,17 @@ type State =
   | { kind: 'ready'; bottles: AdminBottle[] }
   | { kind: 'failed'; details: string };
 
+/** Where the shop owner is: the bottles, a bottle's templates, or a template in the designer. */
+type View =
+  | { kind: 'bottles' }
+  | { kind: 'templates'; bottleId: string }
+  | { kind: 'editor'; bottleId: string; template: AdminTemplate | null };
+
 export function AdminApp() {
   const t = useT();
   const listId = useId();
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [view, setView] = useState<View>({ kind: 'bottles' });
 
   useEffect(() => {
     let active = true;
@@ -34,10 +43,28 @@ export function AdminApp() {
     };
   }, []);
 
+  /** Keeps a bottle's template list in step with the shop after a change. */
+  function updateTemplateIds(bottleId: string, templateIds: string[]) {
+    setState((current) =>
+      current.kind === 'ready'
+        ? {
+            ...current,
+            bottles: current.bottles.map((bottle) =>
+              bottle.id === bottleId ? { ...bottle, templateIds } : bottle,
+            ),
+          }
+        : current,
+    );
+  }
+
+  const bottle =
+    state.kind === 'ready' && view.kind !== 'bottles'
+      ? state.bottles.find((each) => each.id === view.bottleId)
+      : undefined;
+
   return (
     <main className="admin">
       <h1>{t('admin:title')}</h1>
-      <p className="admin-intro">{t('admin:intro')}</p>
       {state.kind === 'loading' && <p role="status">{t('admin:loading')}</p>}
       {state.kind === 'failed' && (
         <div role="alert" className="admin-error">
@@ -46,23 +73,60 @@ export function AdminApp() {
           <p>{t('admin:failedHint', { details: state.details })}</p>
         </div>
       )}
-      {state.kind === 'ready' && (
+      {bottle && view.kind === 'templates' && (
+        <TemplateList
+          bottle={bottle}
+          onBack={() => {
+            setView({ kind: 'bottles' });
+          }}
+          onEdit={(template) => {
+            setView({ kind: 'editor', bottleId: bottle.id, template });
+          }}
+          onTemplateIds={(ids) => {
+            updateTemplateIds(bottle.id, ids);
+          }}
+        />
+      )}
+      {bottle && view.kind === 'editor' && (
+        <TemplateEditor
+          bottle={bottle}
+          template={view.template}
+          onBack={() => {
+            setView({ kind: 'templates', bottleId: bottle.id });
+          }}
+          onTemplateIds={(ids) => {
+            updateTemplateIds(bottle.id, ids);
+          }}
+        />
+      )}
+      {state.kind === 'ready' && view.kind === 'bottles' && (
         <section aria-labelledby={listId}>
+          <p className="admin-intro">{t('admin:intro')}</p>
           <h2 id={listId}>{t('admin:bottles')}</h2>
           {state.bottles.length === 0 && <p>{t('admin:noBottles')}</p>}
           <ul className="admin-bottles" aria-labelledby={listId}>
-            {state.bottles.map((bottle) => (
-              <li key={bottle.id}>
-                <strong>{bottle.name}</strong>
-                <span>
-                  {t('admin:shape')}: <code>{bottle.shape}</code>
-                </span>
-                <span>
-                  {t('admin:labelSize')}:{' '}
-                  {bottle.labelSize
-                    ? `${String(bottle.labelSize.widthMm)} × ${String(bottle.labelSize.heightMm)} mm`
-                    : t('admin:sizeMissing')}
-                </span>
+            {state.bottles.map((each) => (
+              <li key={each.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView({ kind: 'templates', bottleId: each.id });
+                  }}
+                >
+                  <strong>{each.name}</strong>
+                  <span>
+                    {t('admin:shape')}: <code>{each.shape}</code>
+                  </span>
+                  <span>
+                    {t('admin:labelSize')}:{' '}
+                    {each.labelSize
+                      ? `${String(each.labelSize.widthMm)} × ${String(each.labelSize.heightMm)} mm`
+                      : t('admin:sizeMissing')}
+                  </span>
+                  <span>
+                    {t('admin:templates')}: {each.templateIds.length}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

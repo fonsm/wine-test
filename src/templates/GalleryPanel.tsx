@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react';
-import { LabelRenderer, prepareDesign } from '../render/renderLabel';
+import { useId } from 'react';
+import { useLiveThumbnail } from './liveThumbnail';
 import { useT } from '../i18n/I18nContext';
 import type { Design } from '../model/schema';
 import type { BottleShape } from './bottles';
@@ -63,28 +63,6 @@ export function GalleryPanel({ design, onApplyTemplate, onPickBottle }: GalleryP
       )}
     </section>
   );
-}
-
-/** Longer side of a live-drawn preview in pixels (as the pre-rendered thumbnails). */
-const LIVE_THUMBNAIL_PX = 160;
-
-/** A preview drawn from the design, for a shop's template (it has no pre-rendered picture). */
-function useLiveThumbnail(design: Design, needed: boolean): string | null {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!needed) return;
-    let active = true;
-    const renderer = new LabelRenderer();
-    void prepareDesign(design).then(() => {
-      if (!active) return;
-      setSrc(renderer.draw(design, LIVE_THUMBNAIL_PX).toDataURL('image/png'));
-      renderer.dispose();
-    });
-    return () => {
-      active = false;
-    };
-  }, [design, needed]);
-  return src;
 }
 
 /** The template's picture: pre-rendered, or drawn live. Decorative: the button has the name. */

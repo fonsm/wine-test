@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { detectLanguage } from '../i18n';
 import { I18nProvider } from '../i18n/I18nContext';
+import '../fonts/fonts.css';
 import '../styles.css';
 import { AdminApp } from './AdminApp';
 

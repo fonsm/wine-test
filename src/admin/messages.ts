@@ -12,6 +12,25 @@ export interface AdminMessages {
   sizeMissing: string;
   failed: string;
   failedHint: string;
+  back: string;
+  templates: string;
+  loadingTemplates: string;
+  noTemplates: string;
+  sizeDefault: string;
+  newTemplate: string;
+  defaultName: string;
+  edit: string;
+  unlink: string;
+  confirmUnlink: string;
+  unlinkHint: string;
+  cancel: string;
+  templateName: string;
+  save: string;
+  saving: string;
+  saved: string;
+  saveFailed: string;
+  tooLarge: string;
+  brokenDesign: string;
 }
 
 const en: AdminMessages = {
@@ -25,6 +44,28 @@ const en: AdminMessages = {
   sizeMissing: 'not set',
   failed: "Your shop's bottles could not be loaded.",
   failedHint: 'Open this page from the app in the Shopify admin. Details: {{details}}',
+  back: 'Back to the bottles',
+  templates: 'Label templates',
+  loadingTemplates: 'Loading the templates…',
+  noTemplates: 'This bottle has no templates yet. Shoppers see only "Empty label".',
+  sizeDefault:
+    'This bottle has no label size (label_width_mm, label_height_mm); new templates use 90 × 120 mm.',
+  newTemplate: 'New template',
+  defaultName: 'New template',
+  edit: 'Edit',
+  unlink: 'Remove from this bottle',
+  confirmUnlink: 'Yes, remove it',
+  unlinkHint: 'The template stays in your shop and on other bottles.',
+  cancel: 'Cancel',
+  templateName: 'Template name',
+  save: 'Save in the shop',
+  saving: 'Saving…',
+  saved: 'Saved in your shop.',
+  saveFailed: 'The template could not be saved: {{details}}',
+  tooLarge:
+    'The template is too large for Shopify ({{size}} kB, at most {{max}} kB). Remove photos or make them smaller.',
+  brokenDesign:
+    'This template could not be opened: it is not a valid design. You can start it again from an empty label.',
 };
 
 const de: AdminMessages = {
@@ -39,6 +80,28 @@ const de: AdminMessages = {
   sizeMissing: 'nicht festgelegt',
   failed: 'Die Flaschen Ihres Shops konnten nicht geladen werden.',
   failedHint: 'Öffnen Sie diese Seite über die App im Shopify-Adminbereich. Details: {{details}}',
+  back: 'Zurück zu den Flaschen',
+  templates: 'Etikettenvorlagen',
+  loadingTemplates: 'Die Vorlagen werden geladen …',
+  noTemplates: 'Diese Flasche hat noch keine Vorlagen. Kunden sehen nur „Leeres Etikett“.',
+  sizeDefault:
+    'Diese Flasche hat keine Etikettengröße (label_width_mm, label_height_mm); neue Vorlagen haben 90 × 120 mm.',
+  newTemplate: 'Neue Vorlage',
+  defaultName: 'Neue Vorlage',
+  edit: 'Bearbeiten',
+  unlink: 'Von dieser Flasche entfernen',
+  confirmUnlink: 'Ja, entfernen',
+  unlinkHint: 'Die Vorlage bleibt in Ihrem Shop und an anderen Flaschen.',
+  cancel: 'Abbrechen',
+  templateName: 'Name der Vorlage',
+  save: 'Im Shop speichern',
+  saving: 'Wird gespeichert …',
+  saved: 'In Ihrem Shop gespeichert.',
+  saveFailed: 'Die Vorlage konnte nicht gespeichert werden: {{details}}',
+  tooLarge:
+    'Die Vorlage ist zu groß für Shopify ({{size}} kB, höchstens {{max}} kB). Entfernen Sie Fotos oder machen Sie sie kleiner.',
+  brokenDesign:
+    'Diese Vorlage konnte nicht geöffnet werden: Sie ist kein gültiges Design. Sie können sie mit einem leeren Etikett neu beginnen.',
 };
 
 export const adminMessages = { en, de } as const;
