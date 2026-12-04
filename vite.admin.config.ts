@@ -3,9 +3,10 @@
 // from the standalone app (dist/), which is not deployed. Paths are relative to admin/.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { thirdPartyNotices } from './scripts/notices.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), thirdPartyNotices()],
   root: 'admin',
   base: '/',
   publicDir: 'public',
