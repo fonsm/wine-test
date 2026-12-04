@@ -25,6 +25,7 @@ function text(overrides: Partial<TextElement['style']> & { text?: string } = {})
       align: 'center',
       lineHeight: 1.2,
       letterSpacingEm: 0,
+      curveDeg: 0,
       ...style,
     },
   };

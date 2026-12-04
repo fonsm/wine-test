@@ -12,6 +12,8 @@ function createNode({ kind, config }: ElementNode): Konva.Shape {
   switch (kind) {
     case 'text':
       return new Konva.Text(config);
+    case 'textPath':
+      return new Konva.TextPath(config);
     case 'image':
       return new Konva.Image(config);
     case 'rect':

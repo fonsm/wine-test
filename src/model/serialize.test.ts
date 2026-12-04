@@ -26,20 +26,30 @@ describe('round trip', () => {
     }
   });
 
-  it('opens a version 2 file (before letter spacing) with letter spacing 0', () => {
+  /** The sample design as an older version saved it: without these text style fields. */
+  const older = (schemaVersion: number, fields: ('letterSpacingEm' | 'curveDeg')[]) => {
     const design = sampleDesign();
-    const v2 = {
+    return {
       ...design,
-      schemaVersion: 2,
+      schemaVersion,
       elements: design.elements.map((element) => {
         if (element.type !== 'text') return element;
-        const style: Partial<typeof element.style> = { ...element.style };
-        delete style.letterSpacingEm;
+        const style = Object.fromEntries(
+          Object.entries(element.style).filter(([key]) => !(fields as string[]).includes(key)),
+        );
         return { ...element, style };
       }),
     };
-    const loaded = parseDesignJson(JSON.stringify(v2));
-    expect(loaded.ok && loaded.design).toEqual(design);
+  };
+
+  it('opens a version 2 file (before letter spacing) with letter spacing 0', () => {
+    const loaded = parseDesignJson(JSON.stringify(older(2, ['letterSpacingEm', 'curveDeg'])));
+    expect(loaded.ok && loaded.design).toEqual(sampleDesign());
+  });
+
+  it('opens a version 3 file (before curved text) with straight texts', () => {
+    const loaded = parseDesignJson(JSON.stringify(older(3, ['curveDeg'])));
+    expect(loaded.ok && loaded.design).toEqual(sampleDesign());
   });
 
   it('save then load gives an identical design', () => {

@@ -91,6 +91,21 @@ describe('designSchema', () => {
     expect(designSchema.safeParse({ ...design, elements }).success).toBe(ok);
   });
 
+  it.each([
+    [-360, true],
+    [0, true],
+    [135, true],
+    [360, true],
+    [-361, false],
+    [360.5, false],
+  ])('curve %s°: accepted %s', (curveDeg, ok) => {
+    const design = sampleDesign();
+    const elements = design.elements.map((element) =>
+      element.type === 'text' ? { ...element, style: { ...element.style, curveDeg } } : element,
+    );
+    expect(designSchema.safeParse({ ...design, elements }).success).toBe(ok);
+  });
+
   it('keeps HTML-like text unchanged as plain data', () => {
     const parsed = designSchema.parse(sampleDesign());
     const title = parsed.elements.find((element) => element.id === 'title');

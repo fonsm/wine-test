@@ -17,11 +17,13 @@ export interface EditorMessages {
   properties: string;
   noSelection: string;
   fontGroups: { serif: string; 'sans-serif': string; cursive: string };
+  curveHint: string;
   fields: {
     text: string;
     font: string;
     fontSize: string;
     letterSpacing: string;
+    curve: string;
     color: string;
     align: string;
     bold: string;
@@ -72,6 +74,7 @@ const en: EditorMessages = {
     font: 'Font',
     fontSize: 'Size (pt)',
     letterSpacing: 'Letter spacing (%)',
+    curve: 'Curve (°)',
     color: 'Colour',
     align: 'Alignment',
     bold: 'Bold',
@@ -107,6 +110,8 @@ const en: EditorMessages = {
     background: 'Collar background colour',
   },
   fontGroups: { serif: 'Serif', 'sans-serif': 'Sans serif', cursive: 'Script and handwriting' },
+  curveHint:
+    'A curved text is one line: 90° arches it up, −90° bends it down, 360° makes a circle.',
 };
 
 const de: EditorMessages = {
@@ -131,6 +136,7 @@ const de: EditorMessages = {
     font: 'Schriftart',
     fontSize: 'Größe (pt)',
     letterSpacing: 'Laufweite (%)',
+    curve: 'Bogen (°)',
     color: 'Farbe',
     align: 'Ausrichtung',
     bold: 'Fett',
@@ -169,6 +175,8 @@ const de: EditorMessages = {
     'sans-serif': 'Serifenlose Schriften',
     cursive: 'Schreib- und Handschriften',
   },
+  curveHint:
+    'Ein Text im Bogen steht in einer Zeile: 90° wölbt ihn nach oben, −90° nach unten, 360° ergibt einen Kreis.',
 };
 
 export const editorMessages = { en, de } as const;

@@ -10,6 +10,7 @@ import {
   Rect,
   Stage,
   Text,
+  TextPath,
   Transformer,
 } from 'react-konva';
 import type { Design, DesignElement } from '../model/schema';
@@ -310,6 +311,8 @@ function ElementContent({
     case 'text':
       // Re-create the node when fonts finish loading, so Konva measures with the real font.
       return <Text key={fontsVersion} {...node.config} />;
+    case 'textPath':
+      return <TextPath key={fontsVersion} {...node.config} />;
     case 'image':
       return <KonvaImage {...node.config} />;
     case 'ellipse':
