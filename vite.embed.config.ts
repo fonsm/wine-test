@@ -3,6 +3,7 @@
 // wine-label-designer.js; it finds everything else next to itself (relative base).
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { thirdPartyNotices } from './scripts/notices.mjs';
 import { toShadowCss } from './src/embed/shadowCss';
 
 /** Makes the built CSS work inside the app's shadow root (see src/embed/shadowCss.ts). */
@@ -25,7 +26,7 @@ function shadowCss(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), shadowCss()],
+  plugins: [react(), shadowCss(), thirdPartyNotices()],
   base: './',
   publicDir: false,
   build: {

@@ -15,6 +15,7 @@ import { blobToDataUrl, newId } from './ids';
 import { LabelCanvas } from './LabelCanvas';
 import { resizeLabel } from './operations';
 import { LabelSizePanel } from './LabelSizePanel';
+import { LicencesButton } from './LicencesButton';
 import { LayersPanel } from './LayersPanel';
 import type { ElementPatch } from './operations';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -274,6 +275,7 @@ export function Editor({
             });
           }}
         />
+        <LicencesButton />
       </div>
     </div>
   );

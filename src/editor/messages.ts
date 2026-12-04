@@ -51,6 +51,12 @@ export interface EditorMessages {
     text: string;
     background: string;
   };
+  licences: string;
+  licencesTitle: string;
+  licencesIntro: string;
+  licencesLoading: string;
+  licencesFailed: string;
+  licencesClose: string;
 }
 
 const en: EditorMessages = {
@@ -112,6 +118,13 @@ const en: EditorMessages = {
   fontGroups: { serif: 'Serif', 'sans-serif': 'Sans serif', cursive: 'Script and handwriting' },
   curveHint:
     'A curved text is one line: 90° arches it up, −90° bends it down, 360° makes a circle.',
+  licences: 'Licences',
+  licencesTitle: 'Third-party software and fonts',
+  licencesIntro:
+    'This app is built with the following open-source software and fonts. Their licences ask for these notices to be shown.',
+  licencesLoading: 'Loading the notices…',
+  licencesFailed: 'The notices could not be loaded. Check the connection and try again.',
+  licencesClose: 'Close',
 };
 
 const de: EditorMessages = {
@@ -177,6 +190,14 @@ const de: EditorMessages = {
   },
   curveHint:
     'Ein Text im Bogen steht in einer Zeile: 90° wölbt ihn nach oben, −90° nach unten, 360° ergibt einen Kreis.',
+  licences: 'Lizenzen',
+  licencesTitle: 'Software und Schriften von Dritten',
+  licencesIntro:
+    'Diese App ist mit der folgenden Open-Source-Software und diesen Schriften gebaut. Deren Lizenzen verlangen, dass diese Hinweise gezeigt werden.',
+  licencesLoading: 'Die Hinweise werden geladen …',
+  licencesFailed:
+    'Die Hinweise konnten nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+  licencesClose: 'Schließen',
 };
 
 export const editorMessages = { en, de } as const;
