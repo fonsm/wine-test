@@ -14,6 +14,7 @@ const en: GraphicsMessages = {
     nature: 'Nature and animals',
     occasions: 'Occasions',
     backgrounds: 'Backgrounds',
+    shop: 'From the shop',
   },
   names: {
     'frame-classic': 'Classic frame',
@@ -41,6 +42,7 @@ const de: GraphicsMessages = {
     nature: 'Natur und Tiere',
     occasions: 'Anlässe',
     backgrounds: 'Hintergründe',
+    shop: 'Aus dem Shop',
   },
   names: {
     'frame-classic': 'Klassischer Rahmen',

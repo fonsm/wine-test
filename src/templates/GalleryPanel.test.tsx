@@ -5,7 +5,13 @@ import { I18nProvider } from '../i18n/I18nContext';
 import { createEmptyDesign } from '../model/schema';
 import bordeaux from './data/bottles/bordeaux-750.json';
 import { bottleFromParams } from './bottles';
-import { BOTTLES, TEMPLATES, setBottleCatalog, templateDesign } from './catalog';
+import {
+  BOTTLES,
+  TEMPLATES,
+  setBottleCatalog,
+  setTemplateCatalog,
+  templateDesign,
+} from './catalog';
 import { GalleryPanel } from './GalleryPanel';
 import { thumbnailUrl } from './thumbnails';
 
@@ -24,6 +30,19 @@ function render(language: Language = 'en', design = createEmptyDesign()) {
 describe('GalleryPanel', () => {
   afterEach(() => {
     setBottleCatalog(null);
+    setTemplateCatalog(null);
+  });
+
+  it("draws a shop's template itself, also when its id is a built-in one's (never the built-in picture)", () => {
+    const classic = thumbnailUrl('classic');
+    expect(classic).not.toBeNull();
+    // A shop template made from the built-in Classic, and changed: same handle, own name.
+    setTemplateCatalog([
+      { id: 'classic', name: 'Gold classic', design: templateDesign('classic') },
+    ]);
+    const html = render();
+    expect(html).toContain('Gold classic');
+    expect(html).not.toContain(String(classic));
   });
 
   it("offers the shop's bottles with the names from the shop instead of the built-in ones", () => {

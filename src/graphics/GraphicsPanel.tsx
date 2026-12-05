@@ -6,6 +6,8 @@ import {
   GRAPHICS,
   GRAPHIC_CATEGORIES,
   GRAPHIC_DRAG_TYPE,
+  graphicName,
+  shopGraphics,
   type GraphicCategory,
   type GraphicInfo,
 } from './library';
@@ -43,13 +45,23 @@ function Thumbnail({ graphic, name }: { graphic: GraphicInfo; name: string }) {
   );
 }
 
+/** The graphics of one kind: built-in, or the shop's own. */
+function graphicsOf(category: GraphicCategory): readonly GraphicInfo[] {
+  return category === 'shop'
+    ? shopGraphics()
+    : GRAPHICS.filter((each) => each.category === category);
+}
+
 export default function GraphicsPanel({ onAdd }: GraphicsPanelProps) {
   const t = useT();
   const headingId = useId();
   const categoryId = useId();
   const hintId = useId();
-  const [category, setCategory] = useState<GraphicCategory>('frames');
-  const [shown, setShown] = useState(() => GRAPHICS.filter((each) => each.category === 'frames'));
+  // The shop's own graphics come first, when it has any.
+  const categories: GraphicCategory[] =
+    shopGraphics().length > 0 ? ['shop', ...GRAPHIC_CATEGORIES] : [...GRAPHIC_CATEGORIES];
+  const [category, setCategory] = useState<GraphicCategory>(categories[0] ?? 'frames');
+  const [shown, setShown] = useState(() => graphicsOf(categories[0] ?? 'frames'));
   useLoadedGraphics(shown);
 
   function startDrag(event: DragEvent<HTMLButtonElement>, graphicId: string) {
@@ -68,10 +80,10 @@ export default function GraphicsPanel({ onAdd }: GraphicsPanelProps) {
           onChange={(event) => {
             const next = event.target.value as GraphicCategory;
             setCategory(next);
-            setShown(GRAPHICS.filter((each) => each.category === next));
+            setShown(graphicsOf(next));
           }}
         >
-          {GRAPHIC_CATEGORIES.map((each) => (
+          {categories.map((each) => (
             <option key={each} value={each}>
               {t(`graphics:categories.${each}`)}
             </option>
@@ -83,7 +95,7 @@ export default function GraphicsPanel({ onAdd }: GraphicsPanelProps) {
       </p>
       <ul className="graphics-grid" aria-label={t(`graphics:categories.${category}`)}>
         {shown.map((graphic) => {
-          const name = t(`graphics:names.${graphic.id}`);
+          const name = graphicName(graphic.id) ?? t(`graphics:names.${graphic.id}`);
           return (
             <li key={graphic.id}>
               <button

@@ -12,6 +12,7 @@
 // shop (its "Bottle" entry), so one shape serves products in several colours.
 import { z } from 'zod';
 import { detectLanguage, type Language } from '../i18n';
+import type { ShopGraphicInput } from '../graphics/library';
 import type { BottleShape } from '../templates/bottles';
 import { BOTTLES, type Template } from '../templates/catalog';
 import { resizeLabel } from '../editor/operations';
@@ -48,6 +49,8 @@ export interface EmbedInput {
   templatesJson: string | null;
   /** The text of the JSON script with the product's options and variants, or null. */
   productJson: string | null;
+  /** The text of the JSON script with the shop's own graphics (a list), or none. */
+  graphicsJson?: string | null;
   /** data-label-option: the product option for the label, for example "Label". */
   labelOption: string | undefined;
   /** data-label-value: its value for a personalised label, for example "Personalised label". */
@@ -86,6 +89,8 @@ export interface EmbedConfig {
   templates: Template[];
   /** The label variant, or null: then the app offers no personalised label. */
   labelOrder: LabelOrderConfig | null;
+  /** The shop's own graphics ("Graphic" entries), registered with setShopGraphics. */
+  graphics: ShopGraphicInput[];
   /** Problems with the shop's data, for the console (the app still starts). */
   warnings: string[];
 }
@@ -267,6 +272,41 @@ function shopTemplates(json: string | null, labelSize: LabelSize, warnings: stri
   });
 }
 
+const shopGraphicSchema = z.object({
+  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{0,58}$/),
+  name: z.string().trim().min(1).max(MAX_TEMPLATE_NAME_LENGTH),
+  url: z.string().min(1).max(2000),
+  one_colour: z.boolean().nullish(),
+});
+
+/** The shop's own graphics ("Graphic" entries); a broken one is left out, with a warning. */
+function shopGraphicList(json: string | null | undefined, warnings: string[]): ShopGraphicInput[] {
+  const text = json?.trim() ?? '';
+  if (text === '' || text === 'null') return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    warnings.push("The shop's graphics are not valid JSON; offering none.");
+    return [];
+  }
+  if (!Array.isArray(data)) {
+    warnings.push("The shop's graphics are not a list; offering none.");
+    return [];
+  }
+  return data.flatMap((entry, index): ShopGraphicInput[] => {
+    const parsed = shopGraphicSchema.safeParse(entry);
+    if (!parsed.success) {
+      warnings.push(
+        `The shop's graphic ${String(index + 1)}: ${describe(parsed.error.issues)}; left out.`,
+      );
+      return [];
+    }
+    const { handle, name, url } = parsed.data;
+    return [{ handle, name, url, oneColour: parsed.data.one_colour ?? false }];
+  });
+}
+
 /** Reads the shop's settings. Never throws: bad data falls back to the standalone defaults. */
 export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]): EmbedConfig {
   const warnings: string[] = [];
@@ -284,5 +324,6 @@ export function parseEmbedConfig(input: EmbedInput, preferred: readonly string[]
   const collarAllowed = bottle !== null && input.collar?.trim() === 'true';
   const labelSize = shopLabelSize(input, warnings);
   const templates = shopTemplates(input.templatesJson, labelSize, warnings);
-  return { language, bottle, collarAllowed, labelSize, templates, labelOrder, warnings };
+  const graphics = shopGraphicList(input.graphicsJson, warnings);
+  return { language, bottle, collarAllowed, labelSize, templates, labelOrder, graphics, warnings };
 }

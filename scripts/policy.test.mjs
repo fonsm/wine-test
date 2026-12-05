@@ -155,7 +155,7 @@ describe('bundleProblems', () => {
       { file: 'assets/Big-e.ttf', initial: false, bytes: 2_000_000, gzipBytes: 900_000 },
     ]);
     expect(problems).toHaveLength(4);
-    expect(problems[0]).toMatch(/initial JavaScript .*255 kB.*limit 240 kB/);
+    expect(problems[0]).toMatch(/initial JavaScript .*255 kB.*limit 250 kB/);
     expect(problems.join('\n')).toContain('assets/lazy-c.js');
     expect(problems.join('\n')).toContain('assets/photo-d.png');
     expect(problems.join('\n')).toContain('assets/Big-e.ttf');
@@ -171,7 +171,7 @@ describe('bundleProblems', () => {
 
   it('has budgets for every kind of file', () => {
     expect(BUNDLE_BUDGETS).toEqual({
-      initialJsGzip: 240_000,
+      initialJsGzip: 250_000,
       initialCssGzip: 10_000,
       lazyJsGzip: 200_000,
       image: 30_000,

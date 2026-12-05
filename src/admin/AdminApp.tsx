@@ -2,7 +2,16 @@
 // one template in the designer. Everything is read from and written to the shop's metaobjects.
 import { useEffect, useId, useState } from 'react';
 import { useT } from '../i18n/I18nContext';
-import { listBottles, type AdminBottle, type AdminTemplate } from './api';
+import { setShopGraphics } from '../graphics/library';
+import {
+  listBottles,
+  listShopGraphics,
+  shopSeesGraphics,
+  type AdminBottle,
+  type AdminShopGraphic,
+  type AdminTemplate,
+} from './api';
+import { ShopGraphics, type ShopGraphicsState } from './ShopGraphics';
 import { TemplateEditor } from './TemplateEditor';
 import { TemplateList } from './TemplateList';
 import './admin.css';
@@ -16,13 +25,43 @@ type State =
 type View =
   | { kind: 'bottles' }
   | { kind: 'templates'; bottleId: string }
-  | { kind: 'editor'; bottleId: string; template: AdminTemplate | null };
+  | { kind: 'editor'; bottleId: string; template: AdminTemplate | null }
+  | { kind: 'graphics' };
+
+/** Makes the shop's graphics available to the designer (the template editor's gallery). */
+function registerShopGraphics(graphics: readonly AdminShopGraphic[]) {
+  setShopGraphics(
+    graphics.map(({ handle, name, url, oneColour }) => ({ handle, name, url, oneColour })),
+  );
+}
 
 export function AdminApp() {
   const t = useT();
   const listId = useId();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [view, setView] = useState<View>({ kind: 'bottles' });
+  const [graphics, setGraphics] = useState<ShopGraphicsState>({ kind: 'loading' });
+
+  // The shop's graphics: optional, so the bottles work without them.
+  useEffect(() => {
+    let active = true;
+    Promise.all([listShopGraphics(), shopSeesGraphics()])
+      .then(([list, shopSees]) => {
+        registerShopGraphics(list);
+        if (active) setGraphics({ kind: 'ready', graphics: list, shopSees });
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setGraphics({
+            kind: 'failed',
+            details: error instanceof Error ? error.message : String(error),
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +97,7 @@ export function AdminApp() {
   }
 
   const bottle =
-    state.kind === 'ready' && view.kind !== 'bottles'
+    state.kind === 'ready' && 'bottleId' in view
       ? state.bottles.find((each) => each.id === view.bottleId)
       : undefined;
 
@@ -99,6 +138,37 @@ export function AdminApp() {
           }}
         />
       )}
+      {view.kind === 'graphics' && (
+        <ShopGraphics
+          state={graphics}
+          onBack={() => {
+            setView({ kind: 'bottles' });
+          }}
+          onUploaded={(graphic) => {
+            setGraphics((current) => {
+              const list = [...(current.kind === 'ready' ? current.graphics : []), graphic];
+              registerShopGraphics(list);
+              return {
+                kind: 'ready',
+                graphics: list,
+                shopSees: current.kind !== 'ready' || current.shopSees,
+              };
+            });
+          }}
+          onPublished={(id) => {
+            setGraphics((current) =>
+              current.kind === 'ready'
+                ? {
+                    ...current,
+                    graphics: current.graphics.map((graphic) =>
+                      graphic.id === id ? { ...graphic, active: true } : graphic,
+                    ),
+                  }
+                : current,
+            );
+          }}
+        />
+      )}
       {state.kind === 'ready' && view.kind === 'bottles' && (
         <section aria-labelledby={listId}>
           <p className="admin-intro">{t('admin:intro')}</p>
@@ -130,6 +200,16 @@ export function AdminApp() {
               </li>
             ))}
           </ul>
+          <h2>{t('admin:graphics')}</h2>
+          <p>{t('admin:graphicsIntro')}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setView({ kind: 'graphics' });
+            }}
+          >
+            {t('admin:manageGraphics')}
+          </button>
         </section>
       )}
     </main>

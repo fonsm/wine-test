@@ -17,6 +17,10 @@ Fixed decisions and working rules for this repository. Every contributor, human 
 - **Shopify embedding** (decided by the project owner, 2026-11-25): when the app is embedded in a Shopify shop, its own static files may come from the **shop's own domain** and from **Shopify's CDN** (where Shopify hosts an app's theme extension files). No other origin. These requests are still only `GET` requests for the app's own files and must never carry user data. The standalone app stays same-origin only.
 - **Order upload** (decided by the project owner, 2026-11-29; changed to the theme's product form on 2026-11-30): in the embedded app only, when the shopper saves a personalised label in the popup, the label's print PDF is attached to the shop's own product form as the line item property `Label PDF`. It leaves the browser only when the shopper clicks the theme's "Add to cart" or "Buy it now", which send it to the shop's own cart. A Flow workflow copies it into the shop's Files library. This happens only after a notice that the label, including photos, will be sent to the shop. Nothing else leaves the browser: no design file, no other data. The standalone app stays fully local.
 - **Template editor in the Shopify admin** (decided by the project owner, 2026-12-04): the shop owner edits the label templates in an admin page of the app (Shopify App Home, an iframe in the shop's admin). Only there, and only for the shop owner's own shop data: the page loads Shopify's App Bridge script from `cdn.shopify.com`, and reads and writes the shop's metaobjects (bottles, label templates) through Shopify's Admin GraphQL API with direct API access (`shopify:admin/api/…`). No other requests, no server of our own. The page is static and hosted on Cloudflare Pages; it sends the `Content-Security-Policy: frame-ancestors` header so that only Shopify's admin can show it. These exceptions never apply to the shop's storefront or the shopper's browser: the rules above stay unchanged there.
+- **Shop graphics** (decided by the project owner, 2026-12-04): each shop can have its own label graphics (SVG drawings), stored as "Graphic" metaobject entries with the file in the shop's Files. Three exceptions, only for these files:
+  1. **SVG upload by the shop owner**, only in the admin page (never by shoppers). Every file is checked before it is uploaded: plain shapes only, no scripts, text, embedded images, links, styles or event attributes (`src/graphics/check.ts`).
+  2. **The admin page uploads** these files through Shopify's staged upload (`stagedUploadsCreate`, `fileCreate`): the file goes to Shopify's upload target (Google Cloud Storage, as Shopify's upload service) and then into the shop's Files. The app asks for the `write_files` scope for this.
+  3. **The storefront and the admin page load the shop's own graphic files** from Shopify's CDN (`cdn.shopify.com`) or the shop's domain: only `GET` requests, without credentials, never carrying user data. Each file is checked again when it is loaded (it can be replaced in the shop's admin) and refused if it breaks the rules; graphics are only ever drawn as images.
 
 ## Tech stack
 
@@ -40,7 +44,7 @@ Do not add any dependency not on this list without asking first (see Rules).
 ## Image uploads
 
 - **Allowed:** PNG, JPEG, WebP.
-- **Blocked:** SVG and every other format.
+- **Blocked:** SVG and every other format. (The shop owner's own label graphics are the one exception: SVG, in the admin page only; see "Shop graphics" above.)
 - Check the actual file content (magic bytes), not just the extension or the MIME type the browser reports.
 
 ## Print geometry

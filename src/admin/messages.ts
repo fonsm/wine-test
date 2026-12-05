@@ -39,6 +39,27 @@ export interface AdminMessages {
   add: string;
   otherSize: string;
   close: string;
+  graphics: string;
+  graphicsIntro: string;
+  manageGraphics: string;
+  loadingGraphics: string;
+  noGraphics: string;
+  graphicsMissing: string;
+  uploadGraphic: string;
+  graphicFile: string;
+  graphicFileHint: string;
+  graphicName: string;
+  oneColour: string;
+  oneColourShort: string;
+  ownColours: string;
+  upload: string;
+  uploading: string;
+  uploaded: string;
+  refused: string;
+  uploadFailed: string;
+  draft: string;
+  publish: string;
+  storefrontOff: string;
 }
 
 const en: AdminMessages = {
@@ -82,6 +103,31 @@ const en: AdminMessages = {
   add: 'Add',
   otherSize: 'Made for {{size}}; it is fitted to this bottle.',
   close: 'Close',
+  graphics: 'Shop graphics',
+  graphicsIntro:
+    'Your own drawings for labels (SVG). Shoppers and the template editor find them in the designer under "From the shop".',
+  manageGraphics: 'Manage graphics',
+  loadingGraphics: 'Loading the graphics…',
+  noGraphics: 'No graphics yet.',
+  graphicsMissing:
+    'This shop has no "Graphic" definition yet. In Settings → Custom data → Metaobjects, add one named "Graphic" with the fields name (single line text), file (file) and one_colour (true or false), and turn on storefront access.',
+  uploadGraphic: 'Upload a graphic',
+  graphicFile: 'SVG file',
+  graphicFileHint:
+    'Plain drawings only: no text, embedded images, scripts or styles. Convert text to outlines in your drawing program.',
+  graphicName: 'Name of the graphic',
+  oneColour: 'One colour (shoppers can choose the colour)',
+  oneColourShort: 'One colour',
+  ownColours: 'Own colours',
+  upload: 'Upload to the shop',
+  uploading: 'Uploading…',
+  uploaded: 'Uploaded: {{name}}',
+  refused: 'This file cannot be used: {{details}}',
+  uploadFailed: 'The upload failed: {{details}}',
+  draft: 'Draft: not shown in the shop',
+  publish: 'Show in the shop',
+  storefrontOff:
+    'The shop page cannot read these graphics yet: in Settings → Custom data → Metaobjects → Graphic, turn on storefront access.',
 };
 
 const de: AdminMessages = {
@@ -126,6 +172,31 @@ const de: AdminMessages = {
   add: 'Hinzufügen',
   otherSize: 'Erstellt für {{size}}; wird an diese Flasche angepasst.',
   close: 'Schließen',
+  graphics: 'Shop-Grafiken',
+  graphicsIntro:
+    'Ihre eigenen Zeichnungen für Etiketten (SVG). Kunden und der Vorlagen-Editor finden sie im Designer unter „Aus dem Shop“.',
+  manageGraphics: 'Grafiken verwalten',
+  loadingGraphics: 'Die Grafiken werden geladen …',
+  noGraphics: 'Noch keine Grafiken.',
+  graphicsMissing:
+    'Dieser Shop hat noch keine Definition „Graphic“. Legen Sie unter Einstellungen → Benutzerdefinierte Daten → Metaobjekte eine mit dem Namen „Graphic“ an, mit den Feldern name (einzeiliger Text), file (Datei) und one_colour (wahr oder falsch), und schalten Sie den Storefront-Zugriff ein.',
+  uploadGraphic: 'Grafik hochladen',
+  graphicFile: 'SVG-Datei',
+  graphicFileHint:
+    'Nur reine Zeichnungen: kein Text, keine eingebetteten Bilder, Skripte oder Stile. Wandeln Sie Text in Ihrem Zeichenprogramm in Pfade um.',
+  graphicName: 'Name der Grafik',
+  oneColour: 'Einfarbig (Kunden können die Farbe wählen)',
+  oneColourShort: 'Einfarbig',
+  ownColours: 'Eigene Farben',
+  upload: 'In den Shop hochladen',
+  uploading: 'Wird hochgeladen …',
+  uploaded: 'Hochgeladen: {{name}}',
+  refused: 'Diese Datei kann nicht verwendet werden: {{details}}',
+  uploadFailed: 'Das Hochladen ist fehlgeschlagen: {{details}}',
+  draft: 'Entwurf: im Shop nicht sichtbar',
+  publish: 'Im Shop zeigen',
+  storefrontOff:
+    'Die Shop-Seite kann diese Grafiken noch nicht lesen: Schalten Sie unter Einstellungen → Benutzerdefinierte Daten → Metaobjekte → Graphic den Storefront-Zugriff ein.',
 };
 
 export const adminMessages = { en, de } as const;
